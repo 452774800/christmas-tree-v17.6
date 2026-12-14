@@ -14,18 +14,19 @@
   var pointerYaw = 0, pointerPitch = 0;
   var blessingShown = false;
 
-  /* ---------- 渲染顺序：背景 → 树 → 礼物 → 近景星 ---------- */
+  /* ---------- 渲染顺序：背景 → 树体光雾 → GL 粒子 → 螺旋光带 → 礼物 → 近景星 → 顶饰 ---------- */
   A.addModule(window.STARS.bg);
   A.addModule({ layer: 'bg', name: 'tree', draw: T.drawBody });
   A.addModule({ layer: 'gl', draw: function (t, dt) { T.draw(t, dt); } });
-  A.addModule({ layer: 'top', draw: T.drawGlow });
+  A.addModule({ layer: 'top', name: 'spiral', draw: T.drawSpiral });
   A.addModule(G);
   A.addModule(window.STARS.near);
   A.addModule({ layer: 'top', draw: T.drawSparkle });
 
   /* ---------- 场景切换 ---------- */
   function setMode(m) {
-    if (window.PHOTOS && window.PHOTOS.isOpen()) return;   // 查看照片时不打断
+    if (window.PHOTOS && window.PHOTOS.isOpen()) return;
+    if (T.isIntro()) return;                 // 开场期间不打断
     T.setMode(m);
     if (m === 'TREE') G.setEnabled(false);
     syncModeBtn();
@@ -40,18 +41,28 @@
   /* ---------- 每帧 UI 同步 ---------- */
   function uiFrame(ctx, t, dt) {
     var prog = T.getProg();
-    G.setEnabled(prog > 0.95 && !(window.PHOTOS && window.PHOTOS.isOpen()));
+    var intro = T.isIntro();
+    G.setEnabled(!intro && prog > 0.95 && !(window.PHOTOS && window.PHOTOS.isOpen()));
 
-    if (!blessingShown && t > 1.15 && T.getProg() < 0.2) {
-      if (el.blessing) {
-        el.blessing.classList.add('visible');
-        blessingShown = true;
-      } else {
-        el.blessing = document.querySelector('.blessing');
-      }
+    /* 开场：只显示跳过按钮，其余 UI 淡出 */
+    document.body.classList.toggle('introing', intro);
+    if (el.introSkip) el.introSkip.classList.toggle('show', intro && T.getIntro() > 0.10);
+
+    if (intro) A.topCv.classList.remove('pointing');
+
+    if (!blessingShown && T.getIntro() > 0.78 && T.getProg() < 0.2) {
+      if (el.blessing) { el.blessing.classList.add('visible'); blessingShown = true; }
+      else el.blessing = document.querySelector('.blessing');
     }
-    var showHint = prog > 0.97 && !(window.PHOTOS && window.PHOTOS.isOpen());
+    var showHint = !intro && prog > 0.97 && !(window.PHOTOS && window.PHOTOS.isOpen());
     if (el.giftHint) el.giftHint.classList.toggle('show', showHint);
+
+    /* 回忆计数 */
+    if (el.photoCount && window.PHOTOS && PHOTOS.count) {
+      var n = PHOTOS.count();
+      var txt = n < 10 ? '0' + n : '' + n;
+      if (el.photoCount.textContent !== txt) el.photoCount.textContent = txt;
+    }
 
     A.yawT = pointerYaw + Math.sin(t * 0.11) * 0.045;
     A.pitchT = pointerPitch + Math.cos(t * 0.09) * 0.02;
@@ -61,9 +72,7 @@
   A.addModule({ draw: uiFrame });
 
   /* ---------- 指针交互 ---------- */
-  function toLocal(e) {
-    return { x: e.clientX, y: e.clientY };
-  }
+  function toLocal(e) { return { x: e.clientX, y: e.clientY }; }
 
   A.topCv.addEventListener('pointermove', function (e) {
     var p = toLocal(e);
@@ -73,7 +82,7 @@
     pointerYaw = (p.x / A.W - 0.5) * 0.22;
     pointerPitch = -(p.y / A.H - 0.5) * 0.14;
 
-    var hit = G.hit(p.x, p.y);
+    var hit = T.isIntro() ? null : G.hit(p.x, p.y);
     G.setHover(hit);
     A.topCv.classList.toggle('pointing', !!hit);
   }, { passive: true });
@@ -91,14 +100,14 @@
 
   A.topCv.addEventListener('pointerup', function (e) {
     ptr.has = false;
-    if (ptr.moved) return;
+    if (ptr.moved || T.isIntro()) return;
     var p = toLocal(e);
     var box = G.hit(p.x, p.y);
     if (box) G.open(box);
   }, { passive: true });
 
   document.addEventListener('dblclick', function (e) {
-    if (e.target.closest && e.target.closest('.v176-bar, .v176-panel, .photo-view, .mg')) return;
+    if (e.target.closest && e.target.closest('.v176-bar, .v176-panel, .photo-view, .mg, .intro-skip')) return;
     var p = toLocal(e);
     if (G.hit(p.x, p.y)) return;
     T.replay();
@@ -113,12 +122,15 @@
     else if (k === 'x') T.replay();
     else if (k === 'h') document.body.classList.toggle('v176-hidden');
     else if (k === 'm') window.PHOTOS && window.PHOTOS.openManage();
+    else if (k === 'escape' && T.isIntro()) T.skipIntro();
   });
 
   /* ---------- 面板 ---------- */
   function initPanel() {
     el.blessing = document.querySelector('.blessing');
     el.giftHint = document.querySelector('.gift-hint');
+    el.photoCount = $('photo-count');
+    el.introSkip = $('intro-skip');
     el.treeBtn = $('v176-tree');
     el.scatterBtn = $('v176-scatter');
     var panel = $('v176-panel');
@@ -131,6 +143,7 @@
       else if (d.webkitRequestFullscreen) d.webkitRequestFullscreen();
     };
     $('v176-replay').onclick = function () { T.replay(); };
+    if (el.introSkip) el.introSkip.onclick = function () { T.skipIntro(); };
 
     el.treeBtn.onclick = function () { setMode('TREE'); };
     el.scatterBtn.onclick = function () { setMode('SCATTER'); };
@@ -140,10 +153,7 @@
     l1.oninput = blessing;
     l2.oninput = blessing;
 
-    function bind(id, ev, fn) {
-      var n = $(id);
-      if (n) n[ev] = fn;
-    }
+    function bind(id, ev, fn) { var n = $(id); if (n) n[ev] = fn; }
     bind('v176-size', 'oninput', function () { window.__TREE__.setFontSize(+this.value); });
     bind('v176-color', 'oninput', function () { window.__TREE__.setTextColor(this.value); });
     bind('v176-bright', 'oninput', function () { T.setBrightness(this.value / 100); });
@@ -155,18 +165,23 @@
 
   /* ---------- 对外 API（保持与原版兼容，手势模块直接复用） ---------- */
   window.__TREE__ = {
-    version: 'v18-pink-galaxy',
+    version: 'v20-spiral',
     replay: function () { T.replay(); },
     setBlessing: function (a, b) {
-      if (a != null) document.querySelector('.blessing-line-main').textContent = a;
-      if (b != null) document.querySelector('.blessing-line-sub').textContent = b;
+      var to = $('blessing-to');
+      var first = document.querySelector('.blessing-poem p');
+      if (a != null && to) to.textContent = a;
+      if (b != null && first) first.textContent = b;
     },
     setFontSize: function (v) {
-      document.querySelector('.blessing-line-main').style.fontSize = v + 'px';
+      var s = document.querySelector('.blessing-script');
+      if (s) s.style.fontSize = v + 'px';
     },
     setTextColor: function (c) {
-      document.querySelector('.blessing-line-main').style.color = c;
-      document.querySelector('.blessing-line-sub').style.color = c;
+      ['.blessing-script', '.blessing-to', '.blessing-poem'].forEach(function (q) {
+        var n = document.querySelector(q);
+        if (n) n.style.color = c;
+      });
     },
     setBrightness: function (v) { T.setBrightness(v); },
     setRibbon: function (v) { window.STARS.setBands(v); },
@@ -192,12 +207,10 @@
     if (window.PHOTOS) window.PHOTOS.init();
     if (window.GESTURE && window.GESTURE.init) window.GESTURE.init();
     syncModeBtn();
-    /* 首屏自动生长完毕后，5.5s 展示一次散开→星辰的引导（只做一次） */
-    setTimeout(function () {
-      if (T.getProg() < 0.05 && !(window.PHOTOS && window.PHOTOS.isOpen())) {
-        /* 不自动散开，保持树为默认主体；仅提示可交互 */
-      }
-    }, 5500);
+    /* 调试：?nointro=1 跳过开场；?intro=0.5 定格开场 */
+    var m = /[?&]intro=([\d.]+)/.exec(location.search);
+    if (/[?&]nointro=1/.test(location.search)) T.skipIntro();
+    else if (m) T.seekIntro(parseFloat(m[1]));
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
   else boot();

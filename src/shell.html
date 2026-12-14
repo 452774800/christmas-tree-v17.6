@@ -1,11 +1,11 @@
 <!DOCTYPE html>
-<html lang="zh-CN" data-build="christmas-tree-v19-fir">
+<html lang="zh-CN" data-build="christmas-tree-v20-spiral">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no" />
-<meta name="theme-color" content="#22142F" />
-<title>Pink Galaxy Christmas · 粉紫星空圣诞树</title>
-<meta name="description" content="粉紫色实体冷杉，散开成漫天星辰，星辰中藏着可以打开回忆照片的圣诞礼物盒。" />
+<meta name="theme-color" content="#050308" />
+<title>Merry Christmas · 粉色螺旋星光圣诞树</title>
+<meta name="description" content="一只礼物盒开出满天粉色星光，长成缠绕光带的圣诞树；散开成星辰，20 只礼物盒里藏着你的照片。" />
 <style>
 {{CSS}}
 </style>
@@ -16,22 +16,29 @@
 <canvas id="fx" class="layer" aria-hidden="true"></canvas>
 <canvas id="top" class="layer"></canvas>
 
-<!-- 标题与祝福（左上，仿参考视频） -->
+<!-- 右侧手写祝福（仿参考视频） -->
 <div class="blessing">
-  <div class="blessing-tag"><span class="snow">✦</span> PINK GALAXY <i>·</i> MERRY CHRISTMAS</div>
-  <div class="blessing-line-main">圣诞节快乐</div>
-  <div class="blessing-line-sub">美丽的岁岁老师</div>
-  <div class="blessing-line-note">把美好的回忆装进礼物盒</div>
+  <div class="blessing-script">Merry <em>Christmas</em></div>
+  <div class="blessing-to">TO: <span id="blessing-to">亲爱的你</span></div>
+  <div class="blessing-rule"><i>✦</i></div>
+  <div class="blessing-poem" id="blessing-poem">
+    <p>圣诞快乐！</p>
+    <p>但愿这个冬天，暖意常在</p>
+    <p>在无法预知的未来里</p>
+    <p>我们平安就好。</p>
+    <p>祝眉目舒展，顺遂无虞</p>
+  </div>
+  <div class="blessing-count"><b id="photo-count">00</b> / 20 <span>个圣诞回忆</span></div>
 </div>
 
-<div class="gift-hint">点击星辰中的礼物，开启圣诞惊喜</div>
+<div class="gift-hint">点击星轨中的礼物，开启圣诞惊喜</div>
 
-<!-- 顶栏 -->
+<!-- 顶栏：极简圆形玻璃按钮 -->
 <div class="v176-bar" id="v176-bar">
-  <button class="v176-btn" id="v176-toggle" type="button"><b>⚙</b><span>定制</span></button>
-  <button class="v176-btn" id="v176-fs" type="button"><b>⛶</b><span>全屏</span></button>
-  <button class="v176-btn" id="v176-replay" type="button"><b>↻</b><span>重播</span></button>
-  <button class="v176-btn" id="v176-gesture" type="button"><b>✋</b><span>手势</span></button>
+  <button class="v176-btn" id="v176-toggle" type="button" title="定制场景">⚙</button>
+  <button class="v176-btn" id="v176-fs" type="button" title="全屏">⛶</button>
+  <button class="v176-btn" id="v176-replay" type="button" title="重播开场">↻</button>
+  <button class="v176-btn" id="v176-gesture" type="button" title="手势操控">✋</button>
 </div>
 
 <!-- 形态切换（右下） -->
@@ -40,30 +47,33 @@
   <button class="v176-pill" id="v176-scatter" type="button">散开</button>
 </div>
 
+<!-- 开场跳过 -->
+<button class="intro-skip" id="intro-skip" type="button">跳过开场 ✕</button>
+
 <!-- 定制面板 -->
 <div class="v176-panel" id="v176-panel">
-  <div class="v176-title">场景定制 · PINK GALAXY</div>
+  <div class="v176-title">MERRY CHRISTMAS · 场景定制</div>
 
   <div class="v176-sub">祝福语录</div>
-  <input type="text" id="v176-l1" value="圣诞节快乐" maxlength="24" />
-  <input type="text" id="v176-l2" value="美丽的岁岁老师" maxlength="24" />
+  <input type="text" id="v176-l1" value="亲爱的你" maxlength="24" />
+  <input type="text" id="v176-l2" value="圣诞快乐！" maxlength="24" />
 
   <div class="v176-sub">文字样式</div>
-  <div class="v176-row"><span>字号</span><input type="range" id="v176-size" min="18" max="56" value="38" /><span>px</span></div>
+  <div class="v176-row"><span>字号</span><input type="range" id="v176-size" min="24" max="64" value="44" /><span>px</span></div>
   <div class="v176-row"><span>颜色</span><input type="color" id="v176-color" value="#fff3fa" /><span>粉白</span></div>
 
   <div class="v176-sub">光影</div>
   <div class="v176-row"><span>粒子亮度</span><input type="range" id="v176-bright" min="40" max="180" value="100" /></div>
-  <div class="v176-row"><span>极光强度</span><input type="range" id="v176-ribbon" min="0" max="150" value="100" /></div>
+  <div class="v176-row"><span>星辉强度</span><input type="range" id="v176-ribbon" min="0" max="150" value="100" /></div>
 
-  <div class="v176-sub">圣诞回忆</div>
+  <div class="v176-sub">圣诞回忆 · 20 个礼物盒</div>
   <div class="v176-actions">
     <button class="v176-btn" id="btn-upload" type="button">上传照片</button>
     <button class="v176-btn" id="btn-manage" type="button">管理礼物</button>
   </div>
 
   <div class="v176-hint">
-    SPACE 聚合 · Z 散开 · X 重播 · H 隐藏界面 · M 管理照片
+    SPACE 聚合 · Z 散开 · X 重播开场 · H 隐藏界面 · M 管理照片<br />也可把照片直接拖进画面
   </div>
 </div>
 
@@ -92,8 +102,8 @@
   <div class="mg-box">
     <div class="mg-head">
       <div>
-        <div class="mg-title">礼物盒与照片</div>
-        <p class="mg-desc">照片只保存在本机浏览器（IndexedDB），不会上传到任何服务器。<br />支持 JPG / PNG / WEBP，会自动压缩到 1600px。</p>
+        <div class="mg-title">20 个礼物盒与照片</div>
+        <p class="mg-desc">照片只保存在本机浏览器（IndexedDB），不会上传到任何服务器。<br />支持 JPG / PNG / WEBP，自动压缩到 1600px；也可直接把图片拖进画面。</p>
       </div>
       <button class="mg-x" id="mg-x" type="button">✕</button>
     </div>

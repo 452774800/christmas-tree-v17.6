@@ -14,6 +14,7 @@
   var MAX_BYTES = 40 * 1024 * 1024;   // 40MB 以内都先尝试解码再压缩
   var MAX_SIDE = 1600;
   var OK_EXT = /\.(jpe?g|png|webp|bmp|gif|avif|heic|heif)$/i;
+  var SLOTS = (window.GIFTS && window.GIFTS.count) ? window.GIFTS.count() : 20;
 
   var db = null;
   var dbOK = false;
@@ -171,7 +172,7 @@
     if (busy) return;
     if (!slot) {
       var free = null;
-      for (var i = 1; i <= 6; i++) { if (!store['g' + i]) { free = 'g' + i; break; } }
+      for (var i = 1; i <= SLOTS; i++) { if (!store['g' + i]) { free = 'g' + i; break; } }
       slot = free || 'g1';
     }
     busy = true;
@@ -203,15 +204,15 @@
     var list = el.mgList;
     if (!list) return;
     var html = '';
-    for (var i = 1; i <= 6; i++) {
+    for (var i = 1; i <= SLOTS; i++) {
       var slot = 'g' + i;
       var r = store[slot];
       html += '<div class="mg-item' + (r ? ' has' : '') + '">';
       if (r) html += '<img class="mg-thumb" src="' + r.url + '" alt="" />';
-      else html += '<div class="mg-thumb empty">✦</div>';
+      else html += '<div class="mg-thumb empty">' + (i < 10 ? '0' + i : i) + '</div>';
       html += '<div class="mg-meta">';
-      html += '<div class="mg-name">礼物 ' + i + '　' + (r ? escapeHtml(r.name) : '默认惊喜') + '</div>';
-      html += '<div class="mg-tag">' + (r ? '已绑定照片' : '等待放入回忆') + '</div>';
+      html += '<div class="mg-name">' + (i < 10 ? '0' + i : i) + '　' + (r ? escapeHtml(r.name) : '等待回忆') + '</div>';
+      html += '<div class="mg-tag">' + (r ? '已绑定照片' : '默认惊喜') + '</div>';
       html += '<div class="mg-acts">';
       html += '<button class="mg-btn" data-act="up" data-slot="' + slot + '">' + (r ? '替换' : '上传') + '</button>';
       if (r) html += '<button class="mg-btn danger" data-act="del" data-slot="' + slot + '">删除</button>';
@@ -353,7 +354,7 @@
     var upBtn = document.getElementById('btn-upload');
     if (upBtn) upBtn.onclick = function () {
       var free = null;
-      for (var i = 1; i <= 6; i++) { if (!store['g' + i]) { free = 'g' + i; break; } }
+      for (var i = 1; i <= SLOTS; i++) { if (!store['g' + i]) { free = 'g' + i; break; } }
       pendingSlot = free || 'g1';
       el.file.click();
     };

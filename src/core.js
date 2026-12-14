@@ -164,6 +164,8 @@
 
   A.CAMZ = 22;
   A.W = 0; A.H = 0; A.dpr = 1; A.cx = 0; A.oy = 0; A.focal = 900;
+  /* 树在世界坐标中的水平偏移（桌面把树推到左侧，给右侧手写祝福留白） */
+  A.treeX = 0;
   A.yaw = 0; A.pitch = 0; A.yawT = 0; A.pitchT = 0;
   A.t = 0; A.dt = 0.016;
   A.handlers = [];
@@ -176,8 +178,10 @@
     A.dpr = Math.min(window.devicePixelRatio || 1, A.mobile ? 2 : 2);
 
     A.cx = W * 0.5;
-    A.oy = H * (A.mobile ? 0.468 : 0.440);
-    A.focal = Math.min(H * 1.30, W * 2.60);
+    A.oy = H * (A.mobile ? 0.470 : 0.452);
+    A.focal = Math.min(H * 1.34, W * 2.55);
+    /* 桌面：树偏左；竖屏：居中 */
+    A.treeX = (W / H < 0.86) ? 0 : -1.72;
 
     [A.bgCv, A.topCv, A.glCv].forEach(function (cv) {
       cv.width = Math.round(W * A.dpr);
