@@ -366,6 +366,99 @@
   initGL();
 
   /* ======================================================================
+     二·五、实体枝簇烘焙（v22）
+     参考视频里的树是高密度、不透明的实体枝簇；这里为 5 层各烘焙一张
+     带径向体积渐变 + 针叶纹理 + 层底亮边的伞状枝叶，粒子只做表面亮片。
+     ====================================================================== */
+  var tierBakes = [];
+  function bakeTiers() {
+    tierBakes.length = 0;
+    if (!A.W || !A.H) return;
+    var dpr = A.dpr;
+    var s = A.focal / A.CAMZ;
+    for (var i = 0; i < TIERS.length; i++) {
+      var T = TIERS[i];
+      var rb = T.rb * HW_W * s * 1.10;
+      var th = (T.y1 - T.y0) * H_TREE * s;
+      var pad = 22;
+      var w = Math.max(10, Math.ceil(rb * 2 + pad * 2));
+      var h = Math.max(10, Math.ceil(th + pad * 2));
+      var cv = document.createElement('canvas');
+      cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+      var g = cv.getContext('2d');
+      g.setTransform(dpr, 0, 0, dpr, 0, 0);
+      var CX = w / 2, BY = h - pad, TY = pad;
+
+      /* 伞状三角锥轮廓：层顶收尖、层底外翻带轻微波浪 */
+      function tierPath() {
+        g.beginPath();
+        g.moveTo(CX, TY - 8);
+        /* 外凸的裙摆曲线：层顶收尖、腰部外鼓、层底宽而圆 */
+        g.bezierCurveTo(CX - rb * 0.20, TY + th * 0.30,
+          CX - rb * 0.84, BY - th * 0.36, CX - rb, BY);
+        for (var k = 0; k <= 16; k++) {
+          var t = k / 16;
+          g.lineTo(CX - rb + 2 * rb * t,
+            BY + Math.sin(t * Math.PI * 5 + i * 0.8) * th * 0.035);
+        }
+        g.bezierCurveTo(CX + rb * 0.84, BY - th * 0.36,
+          CX + rb * 0.20, TY + th * 0.30, CX, TY - 8);
+        g.closePath();
+      }
+
+      /* 体积渐变：内深玫粉 → 外亮粉白 */
+      tierPath();
+      var vg = g.createRadialGradient(CX, TY + th * 0.26, 0, CX, BY, rb * 1.25);
+      vg.addColorStop(0, 'rgba(178,66,126,0.97)');
+      vg.addColorStop(0.40, 'rgba(214,92,158,0.96)');
+      vg.addColorStop(0.76, 'rgba(240,150,198,0.94)');
+      vg.addColorStop(1, 'rgba(255,220,242,0.88)');
+      g.fillStyle = vg; g.fill();
+
+      /* 针叶纹理：从枝轴斜向外扫出的细丝，外缘更亮 */
+      g.save(); tierPath(); g.clip();
+      var needles = A.mobile ? 760 : 1200;
+      for (var j = 0; j < needles; j++) {
+        var u = Math.random();
+        var yy = TY + u * th;
+        var half = rb * Math.min(1, 0.10 + 0.90 * Math.pow(u, 0.58));
+        var side = Math.random() < 0.5 ? -1 : 1;
+        var xx = CX + side * half * Math.pow(Math.random(), 0.6) * 0.94;
+        var len = A.rnd(5, 17) * (0.5 + u * 1.1);
+        var edge = Math.min(1, Math.abs(xx - CX) / Math.max(1, half));
+        g.strokeStyle = edge > 0.68 ? 'rgba(255,228,246,0.52)' : 'rgba(148,50,106,0.30)';
+        g.lineWidth = edge > 0.68 ? 0.9 : 0.7;
+        g.beginPath();
+        g.moveTo(xx, yy);
+        g.lineTo(xx + side * len * 0.55, yy + len);
+        g.stroke();
+      }
+      /* 层顶暗影：让相邻层之间有明显的凹陷 */
+      var sg = g.createLinearGradient(0, TY - 8, 0, TY + th * 0.32);
+      sg.addColorStop(0, 'rgba(112,40,92,0.38)');
+      sg.addColorStop(1, 'rgba(112,40,92,0)');
+      g.fillStyle = sg; g.fillRect(0, TY - 10, w, th * 0.42);
+      g.restore();
+
+      /* 层底霜亮边 */
+      g.strokeStyle = 'rgba(255,242,252,0.70)';
+      g.lineWidth = 1.5;
+      g.beginPath();
+      for (var kk = 0; kk <= 24; kk++) {
+        var t2 = kk / 24;
+        var x2 = CX - rb + 2 * rb * t2;
+        var y2 = BY + Math.sin(t2 * Math.PI * 5 + i * 0.8) * th * 0.035;
+        if (kk === 0) g.moveTo(x2, y2); else g.lineTo(x2, y2);
+      }
+      g.stroke();
+
+      tierBakes.push({ cv: cv, w: w, h: h, pad: pad });
+    }
+  }
+  A.onResize(bakeTiers);
+  bakeTiers();
+
+  /* ======================================================================
      三、状态 API
      ====================================================================== */
   var SPAN = 0.5;
@@ -407,17 +500,42 @@
      ====================================================================== */
   TREE.drawBody = function (ctx, t) {
     if (!window.STARS || !STARS.tookFrame) return;
-    if (reveal < 0.02 || prog > 0.9) return;
+    if (reveal < 0.02 || prog > 0.96) return;
+    var ga = (1 - prog) * Math.min(1, reveal * 1.4);
+
+    /* 树背后的淡粉霜雾 */
     A.proj(A.treeX, BASE_Y + H_TREE * 0.44, 0);
     var gy = A.projY(), s = A.projS();
     var gr = 4.6 * s;
-    var ga = (1 - prog * 0.9) * Math.min(1, reveal * 1.5);
     var aura = ctx.createRadialGradient(A.projX(), gy, 0, A.projX(), gy, gr);
-    aura.addColorStop(0, 'rgba(244,138,190,' + (0.14 * ga) + ')');
-    aura.addColorStop(0.46, 'rgba(230,150,200,' + (0.070 * ga) + ')');
+    aura.addColorStop(0, 'rgba(244,138,190,' + (0.13 * ga) + ')');
+    aura.addColorStop(0.46, 'rgba(230,150,200,' + (0.065 * ga) + ')');
     aura.addColorStop(1, 'rgba(220,160,205,0)');
     ctx.fillStyle = aura;
     ctx.fillRect(A.projX() - gr, gy - gr, gr * 2, gr * 2);
+
+    /* 5 层实体枝叶：自下而上逐层出现，散开时错相上飘淡出 */
+    for (var i = 0; i < tierBakes.length; i++) {
+      var T = TIERS[i], bk = tierBakes[i];
+      var hMid = (T.y0 + T.y1) * 0.5;
+      if (reveal < hMid - 0.08) continue;
+      var layerA = ga * A.smooth(hMid - 0.10, hMid + 0.08, reveal) *
+        A.smooth(0.16, 0.70, introT);
+      if (layerA <= 0.01) continue;
+      var sway = Math.sin(t * 0.55 + i * 0.7) * 0.045 * (1 + i * 0.14);
+      var ox = prog * 0.85 * (i % 2 ? 1 : -1);
+      var rise = prog * 1.35 * (1 + i * 0.12);
+
+      A.proj(A.treeX + sway + ox, BASE_Y + T.y1 * H_TREE + rise, 0);
+      var sx = A.projX(), topY = A.projY();
+      A.proj(A.treeX + sway + ox, BASE_Y + T.y0 * H_TREE + rise, 0);
+      var botY = A.projY();
+      var scaleY = (botY - topY) / Math.max(1, bk.h - bk.pad * 2);
+      ctx.globalAlpha = layerA * 0.96;
+      ctx.drawImage(bk.cv, sx - bk.w / 2, topY - bk.pad * scaleY,
+        bk.w, bk.h * scaleY);
+    }
+    ctx.globalAlpha = 1;
   };
 
   /* ======================================================================

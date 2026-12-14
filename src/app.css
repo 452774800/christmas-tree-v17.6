@@ -72,7 +72,7 @@ body.scattered .code-card { opacity: 0.18; }
 
 /* ---------------- 右侧手写祝福 ---------------- */
 .blessing {
-  position: fixed; right: 6.5%; top: 22%; z-index: 4;
+  position: fixed; right: 6.5%; top: 11%; z-index: 4;
   width: min(30vw, 370px); text-align: left;
   opacity: 0; transform: translateY(16px);
   transition: opacity 1.5s ease, transform 1.5s ease;

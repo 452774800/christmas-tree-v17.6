@@ -42,42 +42,30 @@
       Math.round(Math.min(255, c[2] * 255 * k)) + ',' + a + ')';
   }
 
-  /* ---------- 雪地弧线布局 ---------- */
+  /* ---------- 雪地散点布局：规整的透视网格，礼物自然分散在各处 ----------
+     桌面 3 排（远 7 / 中 7 / 近 6），手机 4 排 × 5 列；
+     同一排等距、相邻排错开半格，近大远小，不堆积、不推挤。 */
   function trackPoint(i) {
     var portrait = A.W / A.H < 0.86;
-    var ring, j, ang, rx, ry, ax, ay, d, s;
+    var ax, ay, d, s;
     if (portrait) {
-      var col = i % 2;
-      j = Math.floor(i / 2);
-      var u = j / 9;
-      ay = -0.50 + u * 1.10;
-      ax = (col ? 1 : -1) * (0.30 + 0.16 * Math.sin(u * Math.PI * 2.1 + col * 0.8)) + (j % 3 - 1) * 0.035;
-      ring = i % 3;
-      d = [21.0, 25.0, 29.0][ring];
-      s = [0.56, 0.48, 0.42][ring] * (0.94 + (j % 4) * 0.03);
+      var prow = Math.floor(i / 5), pcol = i % 5;       // 0..3 × 0..4
+      ay = [0.14, 0.31, 0.48, 0.65][prow] + (pcol % 2 ? 0.010 : -0.010);
+      ax = -0.62 + pcol * 0.31 + (prow % 2 ? 0.045 : -0.045);
+      d = [29.0, 25.5, 22.0, 19.0][prow];
+      s = [0.40, 0.46, 0.53, 0.60][prow];
     } else {
-      var seq = [0, 1, 2, 1, 0, 2, 0, 1, 2, 0, 1, 2, 0, 2, 1, 0, 2, 1, 0, 1];
-      ring = seq[i];
-      var counts = [0, 0, 0];
-      for (var q = 0; q < i; q++) counts[seq[q]]++;
-      var idxInRing = counts[ring];
-      var nRing = [6, 7, 7][ring];
-      ang = (idxInRing / nRing) * TAU + ring * 0.52 + 0.34;
-      rx = [0.30, 0.50, 0.70][ring];
-      ry = [0.30, 0.50, 0.66][ring];
-      ax = Math.cos(ang) * rx - 0.10;
-      ay = Math.sin(ang) * ry;
-      d = [20.5, 24.0, 27.5][ring];
-      s = [0.58, 0.50, 0.44][ring];
-      /* 右侧手写祝福区完全留白 */
-      if (ax > 0.10 && ay > -0.66 && ay < 0.50) {
-        ay = (idxInRing % 2 === 0) ? -0.70 : 0.54;
-        ax = Math.min(0.62, ax);
-      }
+      var row = i < 7 ? 0 : (i < 14 ? 1 : 2);
+      var col = row === 0 ? i : (row === 1 ? i - 7 : i - 14);
+      var n = [7, 7, 6][row];
+      ay = [0.235, 0.445, 0.665][row] + (col % 2 ? 0.008 : -0.008);
+      ax = -0.68 + (col / (n - 1)) * 1.36 + (row === 1 ? 0.055 : (row === 2 ? -0.04 : 0));
+      d = [28.0, 24.0, 20.0][row];
+      s = [0.42, 0.50, 0.60][row];
     }
     return {
-      ax: A.clamp(ax, -0.84, 0.84),
-      ay: A.clamp(ay, -0.72, 0.72),
+      ax: A.clamp(ax, -0.82, 0.82),
+      ay: A.clamp(ay, 0.08, 0.72),
       d: d, s: s
     };
   }
@@ -535,20 +523,19 @@
     }
   }
 
-  /* ---------------- 极淡雪痕弧线：让 20 只礼物的排布有依据 ---------------- */
+  /* ---------------- 极淡雪痕：三排礼物各一条浅弧，强调规律感 ---------------- */
   function drawTracks(ctx, t, alpha) {
-    if (A.W / A.H < 0.86 || alpha < 0.02) return;
-    var cx = A.W * 0.5 - 0.10 * A.W * 0.5;
-    var cy = A.H * 0.5;
-    var rx = [0.30, 0.50, 0.70], ry = [0.30, 0.50, 0.66];
+    if (alpha < 0.02) return;
+    var rows = A.W / A.H < 0.86 ? [0.14, 0.31, 0.48, 0.65] : [0.235, 0.445, 0.665];
     ctx.save();
-    ctx.setLineDash([2, 11]);
-    ctx.lineWidth = 1.2;
-    for (var i = 0; i < 3; i++) {
-      ctx.strokeStyle = 'rgba(168,196,228,' + (alpha * (0.20 - i * 0.04)).toFixed(3) + ')';
+    ctx.setLineDash([2, 14]);
+    ctx.lineWidth = 1;
+    for (var i = 0; i < rows.length; i++) {
+      var yy = A.oy + rows[i] * A.H * 0.5;
+      ctx.strokeStyle = 'rgba(168,196,228,' + (alpha * (0.10 - i * 0.014)).toFixed(3) + ')';
       ctx.beginPath();
-      ctx.ellipse(cx, cy, rx[i] * A.W * 0.5, ry[i] * A.H * 0.5,
-        0, Math.PI * 0.28, Math.PI * 1.72);
+      ctx.moveTo(A.W * 0.10, yy + 7);
+      ctx.quadraticCurveTo(A.W * 0.5, yy - 9, A.W * 0.90, yy + 7);
       ctx.stroke();
     }
     ctx.setLineDash([]);
