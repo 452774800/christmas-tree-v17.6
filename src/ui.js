@@ -16,6 +16,7 @@
 
   /* ---------- 渲染顺序：背景 → 树 → 礼物 → 近景星 ---------- */
   A.addModule(window.STARS.bg);
+  A.addModule({ layer: 'bg', name: 'tree', draw: T.drawBody });
   A.addModule({ layer: 'gl', draw: function (t, dt) { T.draw(t, dt); } });
   A.addModule({ layer: 'top', draw: T.drawGlow });
   A.addModule(G);

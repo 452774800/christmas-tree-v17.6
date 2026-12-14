@@ -176,8 +176,8 @@
     A.dpr = Math.min(window.devicePixelRatio || 1, A.mobile ? 2 : 2);
 
     A.cx = W * 0.5;
-    A.oy = H * (A.mobile ? 0.378 : 0.36);
-    A.focal = Math.min(H * 1.05, W * 2.2);
+    A.oy = H * (A.mobile ? 0.468 : 0.440);
+    A.focal = Math.min(H * 1.30, W * 2.60);
 
     [A.bgCv, A.topCv, A.glCv].forEach(function (cv) {
       cv.width = Math.round(W * A.dpr);
