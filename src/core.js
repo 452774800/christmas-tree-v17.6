@@ -181,7 +181,7 @@
     A.oy = H * (A.mobile ? 0.470 : 0.452);
     A.focal = Math.min(H * 1.34, W * 2.55);
     /* 桌面：树偏左；竖屏：居中 */
-    A.treeX = (W / H < 0.86) ? 0 : -1.72;
+    A.treeX = (W / H < 0.86) ? 0 : -2.55;
 
     [A.bgCv, A.topCv, A.glCv].forEach(function (cv) {
       cv.width = Math.round(W * A.dpr);

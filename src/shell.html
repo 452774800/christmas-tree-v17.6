@@ -1,11 +1,11 @@
 <!DOCTYPE html>
-<html lang="zh-CN" data-build="christmas-tree-v20-spiral">
+<html lang="zh-CN" data-build="christmas-tree-v21-snow">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no" />
-<meta name="theme-color" content="#050308" />
-<title>Merry Christmas · 粉色螺旋星光圣诞树</title>
-<meta name="description" content="一只礼物盒开出满天粉色星光，长成缠绕光带的圣诞树；散开成星辰，20 只礼物盒里藏着你的照片。" />
+<meta name="theme-color" content="#DCE9F8" />
+<title>Merry Christmas · 雪地里的粉色星光圣诞树</title>
+<meta name="description" content="一只圣诞礼物开出满天粉色星光，在雪地里长成缠绕缎带的圣诞树；散开成雪，20 只圣诞礼物里藏着你的照片。" />
 <style>
 {{CSS}}
 </style>
@@ -16,7 +16,26 @@
 <canvas id="fx" class="layer" aria-hidden="true"></canvas>
 <canvas id="top" class="layer"></canvas>
 
-<!-- 右侧手写祝福（仿参考视频） -->
+<!-- 视频里的 noel.js 代码编辑器（一比一复刻的标志性元素） -->
+<div class="code-card" id="code-card" aria-hidden="true">
+  <div class="code-head"><span class="code-dot"></span>noel.js</div>
+  <div class="code-body">
+    <div class="cl"><i>1</i><span class="cm">// Christmas Eve</span></div>
+    <div class="cl"><i>2</i><span class="kw">const</span> tree = <span class="kw">new</span> <span class="ty">Pine</span>();</div>
+    <div class="cl"><i>3</i></div>
+    <div class="cl"><i>4</i><span class="kw">const</span> light = gift.<span class="fn">open</span>();</div>
+    <div class="cl"><i>5</i><span class="kw">await</span> light.<span class="fn">spiral</span>();</div>
+    <div class="cl"><i>6</i><span class="kw">const</span> dust = light.<span class="fn">scatter</span>();</div>
+    <div class="cl"><i>7</i><span class="kw">await</span> dust.<span class="fn">gather</span>();</div>
+    <div class="cl"><i>8</i></div>
+    <div class="cl"><i>9</i>tree.<span class="fn">formFrom</span>(dust);</div>
+    <div class="cl"><i>10</i></div>
+    <div class="cl"><i>11</i><span class="kw">await</span> dust.<span class="fn">trace</span>(ribbon);</div>
+    <div class="cl cur"><i>12</i>tree.tip = <span class="fn">heart</span>(dust);<span class="caret"></span></div>
+  </div>
+</div>
+
+<!-- 右侧手写祝福 -->
 <div class="blessing">
   <div class="blessing-script">Merry <em>Christmas</em></div>
   <div class="blessing-to">TO: <span id="blessing-to">亲爱的你</span></div>
@@ -31,9 +50,9 @@
   <div class="blessing-count"><b id="photo-count">00</b> / 20 <span>个圣诞回忆</span></div>
 </div>
 
-<div class="gift-hint">点击星轨中的礼物，开启圣诞惊喜</div>
+<div class="gift-hint">点击雪地里的圣诞礼物，开启圣诞惊喜</div>
 
-<!-- 顶栏：极简圆形玻璃按钮 -->
+<!-- 顶栏：圆形雪白玻璃按钮 -->
 <div class="v176-bar" id="v176-bar">
   <button class="v176-btn" id="v176-toggle" type="button" title="定制场景">⚙</button>
   <button class="v176-btn" id="v176-fs" type="button" title="全屏">⛶</button>
@@ -60,13 +79,13 @@
 
   <div class="v176-sub">文字样式</div>
   <div class="v176-row"><span>字号</span><input type="range" id="v176-size" min="24" max="64" value="44" /><span>px</span></div>
-  <div class="v176-row"><span>颜色</span><input type="color" id="v176-color" value="#fff3fa" /><span>粉白</span></div>
+  <div class="v176-row"><span>颜色</span><input type="color" id="v176-color" value="#b03a6b" /><span>玫红</span></div>
 
   <div class="v176-sub">光影</div>
   <div class="v176-row"><span>粒子亮度</span><input type="range" id="v176-bright" min="40" max="180" value="100" /></div>
-  <div class="v176-row"><span>星辉强度</span><input type="range" id="v176-ribbon" min="0" max="150" value="100" /></div>
+  <div class="v176-row"><span>飘雪强度</span><input type="range" id="v176-ribbon" min="0" max="150" value="100" /></div>
 
-  <div class="v176-sub">圣诞回忆 · 20 个礼物盒</div>
+  <div class="v176-sub">圣诞回忆 · 20 个礼物</div>
   <div class="v176-actions">
     <button class="v176-btn" id="btn-upload" type="button">上传照片</button>
     <button class="v176-btn" id="btn-manage" type="button">管理礼物</button>
@@ -102,7 +121,7 @@
   <div class="mg-box">
     <div class="mg-head">
       <div>
-        <div class="mg-title">20 个礼物盒与照片</div>
+        <div class="mg-title">20 个圣诞礼物与照片</div>
         <p class="mg-desc">照片只保存在本机浏览器（IndexedDB），不会上传到任何服务器。<br />支持 JPG / PNG / WEBP，自动压缩到 1600px；也可直接把图片拖进画面。</p>
       </div>
       <button class="mg-x" id="mg-x" type="button">✕</button>

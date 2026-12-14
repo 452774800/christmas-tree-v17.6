@@ -46,6 +46,7 @@
 
     /* 开场：只显示跳过按钮，其余 UI 淡出 */
     document.body.classList.toggle('introing', intro);
+    document.body.classList.toggle('scattered', prog > 0.85);
     if (el.introSkip) el.introSkip.classList.toggle('show', intro && T.getIntro() > 0.10);
 
     if (intro) A.topCv.classList.remove('pointing');
@@ -165,7 +166,7 @@
 
   /* ---------- 对外 API（保持与原版兼容，手势模块直接复用） ---------- */
   window.__TREE__ = {
-    version: 'v20-spiral',
+    version: 'v21-snow',
     replay: function () { T.replay(); },
     setBlessing: function (a, b) {
       var to = $('blessing-to');
