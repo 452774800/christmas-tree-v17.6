@@ -149,31 +149,91 @@
     el.treeBtn.onclick = function () { setMode('TREE'); };
     el.scatterBtn.onclick = function () { setMode('SCATTER'); };
 
-    var l1 = $('v176-l1'), l2 = $('v176-l2');
-    function blessing() { window.__TREE__.setBlessing(l1.value, l2.value); }
-    l1.oninput = blessing;
-    l2.oninput = blessing;
+    /* ---- 设置保存（文字 / 样式 / 光影）；照片由 photos.js 存 IndexedDB ---- */
+    var SKEY = 'xmas-tree-settings-v1';
+    function readSettings() {
+      try { return JSON.parse(localStorage.getItem(SKEY) || '{}') || {}; }
+      catch (e) { return {}; }
+    }
+    function writeSettings() {
+      var s = {
+        to: $('v176-l1').value,
+        poem: $('v176-poem').value,
+        size: +$('v176-size').value,
+        color: $('v176-color').value,
+        bright: +$('v176-bright').value,
+        snow: +$('v176-ribbon').value
+      };
+      try {
+        localStorage.setItem(SKEY, JSON.stringify(s));
+        var st = $('save-status');
+        if (st) { st.textContent = '✓ 已保存 ' + new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' }) + ' · 照片保存在本机'; st.classList.add('saved'); }
+        return true;
+      } catch (e) {
+        var st2 = $('save-status');
+        if (st2) st2.textContent = '保存失败：浏览器禁用了本地存储';
+        return false;
+      }
+    }
+    var saveTimer = 0;
+    function scheduleSave() { clearTimeout(saveTimer); saveTimer = setTimeout(writeSettings, 500); }
+    window.__SAVE__ = { save: writeSettings, get: readSettings };
+
+    function setPoem(text) {
+      var box = document.querySelector('.blessing-poem');
+      if (!box) return;
+      box.innerHTML = '';
+      String(text || '').split('\n').forEach(function (line) {
+        if (!line.trim()) return;
+        var p = document.createElement('p');
+        p.textContent = line;
+        box.appendChild(p);
+      });
+      if (!box.children.length) { var p0 = document.createElement('p'); p0.textContent = '圣诞快乐！'; box.appendChild(p0); }
+    }
+    window.__TREE__.setPoem = setPoem;
+    window.__TREE__.setBlessing = function (a, b) {
+      if (a != null) { var to = $('blessing-to'); if (to) to.textContent = a; }
+      if (b != null) setPoem(b);
+    };
+
+    $('v176-l1').oninput = function () {
+      var to = $('blessing-to'); if (to) to.textContent = this.value;
+      scheduleSave();
+    };
+    $('v176-poem').oninput = function () { setPoem(this.value); scheduleSave(); };
 
     function bind(id, ev, fn) { var n = $(id); if (n) n[ev] = fn; }
-    bind('v176-size', 'oninput', function () { window.__TREE__.setFontSize(+this.value); });
-    bind('v176-color', 'oninput', function () { window.__TREE__.setTextColor(this.value); });
-    bind('v176-bright', 'oninput', function () { T.setBrightness(this.value / 100); });
-    bind('v176-ribbon', 'oninput', function () { window.STARS.setBands(this.value / 100); });
-    bind('v176-aurora', 'oninput', function () { window.STARS.setBands(this.value / 100); });
+    bind('v176-size', 'oninput', function () { window.__TREE__.setFontSize(+this.value); scheduleSave(); });
+    bind('v176-color', 'oninput', function () { window.__TREE__.setTextColor(this.value); scheduleSave(); });
+    bind('v176-bright', 'oninput', function () { T.setBrightness(this.value / 100); scheduleSave(); });
+    bind('v176-ribbon', 'oninput', function () { window.STARS.setBands(this.value / 100); scheduleSave(); });
+    bind('v176-aurora', 'oninput', function () { window.STARS.setBands(this.value / 100); scheduleSave(); });
+    var saveBtn = $('btn-save');
+    if (saveBtn) saveBtn.onclick = function () {
+      var ok = writeSettings();
+      if (window.PHOTOS && window.PHOTOS.toast) {
+        var n = window.PHOTOS.count();
+        window.PHOTOS.toast(ok ? ('已保存 · 祝福文字与设置 + ' + n + ' 张照片') : '本地存储不可用');
+      }
+    };
+
+    /* 恢复已保存设置 */
+    var sv = readSettings();
+    if (sv.to != null) { $('v176-l1').value = sv.to; var to = $('blessing-to'); if (to) to.textContent = sv.to; }
+    if (sv.poem != null) { $('v176-poem').value = sv.poem; setPoem(sv.poem); }
+    if (sv.size != null) { $('v176-size').value = sv.size; window.__TREE__.setFontSize(sv.size); }
+    if (sv.color != null) { $('v176-color').value = sv.color; window.__TREE__.setTextColor(sv.color); }
+    if (sv.bright != null) { $('v176-bright').value = sv.bright; T.setBrightness(sv.bright / 100); }
+    if (sv.snow != null) { $('v176-ribbon').value = sv.snow; window.STARS.setBands(sv.snow / 100); }
 
     document.body.classList.add('ready');
   }
 
   /* ---------- 对外 API（保持与原版兼容，手势模块直接复用） ---------- */
   window.__TREE__ = {
-    version: 'v25-scatter',
+    version: 'v26-snow',
     replay: function () { T.replay(); },
-    setBlessing: function (a, b) {
-      var to = $('blessing-to');
-      var first = document.querySelector('.blessing-poem p');
-      if (a != null && to) to.textContent = a;
-      if (b != null && first) first.textContent = b;
-    },
     setFontSize: function (v) {
       var s = document.querySelector('.blessing-script');
       if (s) s.style.fontSize = v + 'px';

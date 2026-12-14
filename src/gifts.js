@@ -67,26 +67,28 @@
     }
   })();
 
-  /* ---------- 三维环绕布局：20 只礼物沿雪地椭圆环按弧长等距 ----------
-     前半（靠近观察者）更大更低、后半更小更高，形成绕树一圈的立体规律感。 */
+  /* ---------- 树根环绕布局（参照视频）：礼物紧密聚在树脚一圈 ----------
+     20 只礼物沿树底椭圆环按弧长等距铺开，前排（近观察者）更大更低、
+     后排更小更高，像视频里那样把礼物堆在圣诞树根部，但仍保持间距规律、
+     不互相盖住，保证每只都能点开。 */
   function trackPoint(i) {
     var portrait = A.W / A.H < 0.86;
     var ang = RING_ANG[i] + 0.18;
     var ca = Math.cos(ang), sa = Math.sin(ang);
     var front = (sa + 1) * 0.5;                 // 0=最远（后半），1=最近（前半）
-    var rx = portrait ? 0.62 : 0.80;
-    var ry = portrait ? 0.40 : 0.32;
-    var cy = portrait ? 0.35 : 0.45;
-    /* 真透视：后排环面横向收窄、前排展开，形成倾斜的立体碗口，
-       而不是 x 不随深度变化的平面椭圆；同时避免环两端前后排叠在一起 */
-    var persp = 0.66 + 0.34 * front;
-    var ax = ca * rx * persp - (portrait ? 0 : 0.05);
+    /* 环收紧贴住树根：半径比之前小，礼物更聚拢 */
+    var rx = portrait ? 0.50 : 0.54;
+    var ry = portrait ? 0.26 : 0.20;
+    var cy = portrait ? 0.50 : 0.56;
+    var treeShift = window.APP ? window.APP.treeX : 0;   // 跟随树的水平位置
+    var persp = 0.70 + 0.30 * front;            // 后排横向收窄形成立体碗口
+    var ax = ca * rx * persp + (portrait ? 0 : treeShift * 0.030);
     var ay = cy + sa * ry;
-    var d = portrait ? 33 - front * 14 : 30 - front * 10;
-    var s = (portrait ? 0.28 : 0.36) + front * (portrait ? 0.14 : 0.22);
+    var d = portrait ? 30 - front * 12 : 27 - front * 9;
+    var s = (portrait ? 0.30 : 0.38) + front * (portrait ? 0.14 : 0.20);
     return {
       ax: A.clamp(ax, -0.86, 0.86),
-      ay: A.clamp(ay, 0.04, 0.90),
+      ay: A.clamp(ay, 0.10, 0.88),
       d: d, s: s
     };
   }
@@ -241,6 +243,46 @@
     ctx.restore();
   }
 
+  /* ---------------- 礼物上的积雪：盖沿厚雪 + 盒身雪渍 + 落雪点 ---------------- */
+  function drawFrost(ctx, b, alpha, t) {
+    /* 局部坐标已在 drawBox 内 translate+scale 过：用 hw/bh 尺度画盖沿积雪 */
+    var fw = b._fw, bh = b._bh, sw = b._sw, dz = b._dz, lidH = b._lidH;
+    var seed = b.ph;
+    ctx.save();
+    ctx.globalAlpha = alpha * 0.92;
+    /* 盖子上表面的雪（一条白色不规则雪脊） */
+    ctx.fillStyle = 'rgba(255,255,255,0.94)';
+    ctx.beginPath();
+    var x0 = -fw * 1.06, x1 = fw * 1.06 + sw;
+    ctx.moveTo(x0, -lidH - dz * 0.85);
+    for (var i = 0; i <= 9; i++) {
+      var u = i / 9;
+      var px = x0 + (x1 - x0) * u;
+      var lump = Math.sin(u * 11 + seed) * 0.16 + Math.sin(u * 27 + seed * 2) * 0.08;
+      ctx.lineTo(px, -lidH - dz * 0.85 - 0.10 - Math.max(0, lump) * lidH * 0.9);
+    }
+    ctx.lineTo(x1, -lidH - dz * 0.85);
+    ctx.closePath(); ctx.fill();
+    /* 雪的冷蓝阴影，增加体积 */
+    ctx.fillStyle = 'rgba(198,220,244,0.42)';
+    ctx.beginPath();
+    ctx.moveTo(x0, -lidH - dz * 0.85);
+    ctx.lineTo(x1, -lidH - dz * 0.85);
+    ctx.lineTo(x1, -lidH - dz * 0.85 + lidH * 0.14);
+    ctx.lineTo(x0, -lidH - dz * 0.85 + lidH * 0.14);
+    ctx.closePath(); ctx.fill();
+    /* 盒身正面零散雪渍 */
+    ctx.globalAlpha = alpha * 0.55;
+    ctx.fillStyle = '#FFFFFF';
+    for (var k = 0; k < 11; k++) {
+      var rx = (Math.sin(seed + k * 12.9) * 0.5 + 0.5) * fw * 2 - fw;
+      var ry = -bh * (0.06 + (Math.sin(seed * 2 + k * 7.3) * 0.5 + 0.5) * 0.5);
+      var rr = 0.45 + (Math.sin(seed + k * 3.7) * 0.5 + 0.5) * 1.15;
+      ctx.beginPath(); ctx.ellipse(rx, ry, rr * 1.5, rr, 0, 0, TAU); ctx.fill();
+    }
+    ctx.restore();
+  }
+
   /* ---------------- 盒身淡纹样 ---------------- */
   function drawPattern(ctx, kind, x0, y0, w, h, ribbon) {
     ctx.save();
@@ -354,6 +396,7 @@
     var fw = hw * Math.cos(a);
     var sw = hw * Math.sin(a);
     var dz = hw * 0.56;
+    b._fw = fw; b._bh = bh; b._sw = sw; b._dz = dz; b._lidH = bh * 0.14;
 
     A.proj(b.wx, b.wy, b.wz);
     var sx = A.projX(), sy = A.projY();
@@ -528,6 +571,8 @@
       ctx.beginPath(); ctx.arc(0, -bh, ow * 2, 0, TAU); ctx.fill();
       ctx.globalAlpha = alpha;
     }
+    /* 盖沿与盒身积雪（开盖时不画盖沿雪，避免悬空） */
+    if (b.open < 0.25) drawFrost(ctx, b, alpha, t);
     ctx.restore();
 
     /* 环绕小冰晶 */
@@ -548,10 +593,10 @@
   function drawTracks(ctx, t, alpha) {
     if (alpha < 0.02) return;
     var portrait = A.W / A.H < 0.86;
-    var cx = A.cx - (portrait ? 0 : 0.06 * A.W * 0.5);
-    var cy = A.oy + (portrait ? 0.35 : 0.45) * A.H * 0.5;
-    var rx = (portrait ? 0.62 : 0.80) * A.W * 0.5;
-    var ry = (portrait ? 0.40 : 0.32) * A.H * 0.5;
+    var cx = A.cx + (portrait ? 0 : (window.APP ? window.APP.treeX : 0) * 0.030 * A.W * 0.5);
+    var cy = A.oy + (portrait ? 0.50 : 0.56) * A.H * 0.5;
+    var rx = (portrait ? 0.50 : 0.54) * A.W * 0.5;
+    var ry = (portrait ? 0.26 : 0.20) * A.H * 0.5;
     ctx.save();
     ctx.setLineDash([2, 12]);
     ctx.lineWidth = 1;
@@ -699,8 +744,8 @@
       ctx.translate(px, py);
       ctx.rotate(Math.sin(t * 0.6 + k) * 0.05);
       var gg = ctx.createRadialGradient(0, 0, 0, 0, 0, w * 1.7);
-      gg.addColorStop(0, 'rgba(255,235,195,0.62)');
-      gg.addColorStop(1, 'rgba(255,235,195,0)');
+      gg.addColorStop(0, 'rgba(226,240,255,0.70)');
+      gg.addColorStop(1, 'rgba(226,240,255,0)');
       ctx.fillStyle = gg;
       ctx.fillRect(-w * 1.7, -w * 1.7, w * 3.4, w * 3.4);
       ctx.fillStyle = 'rgba(255,255,255,0.96)';

@@ -250,6 +250,8 @@
     'uniform vec2 uCenter, uWH;',
     'varying vec3 vC;',
     'varying float vA;',
+    'varying float vE;',
+    'varying float vRot;',
     'float easeIO(float t){ return t < 0.5 ? 4.0*t*t*t : 1.0 - pow(-2.0*t+2.0, 3.0)*0.5; }',
     'void main(){',
     '  float lt = clamp((uProg - aD) / uSpan - uLtOff, 0.0, 1.0);',
@@ -299,11 +301,13 @@
     '  al *= mix(1.0, 0.72 + 0.4 * pow(max(0.0, sin(uTime * 2.1 + ph * 2.7)), 2.0), e);',
     '  al *= clamp(1.14 - d * 0.010, 0.70, 1.05);',
     '  vA = clamp(al, 0.0, 0.96) * uAlphaMul;',
-    '  float ps = aS * s * 3.9 * uPR * (1.0 - e * 0.16) * (0.55 + 0.45 * ie);',
-    '  gl_PointSize = clamp(ps, 1.0 * uPR, 62.0 * uPR);',
-    /* 散开后变成金白星尘（参考视频），在深蓝星云洞上才够亮 */
-    '  vec3 gold = mix(vec3(1.0,0.95,0.82), vec3(1.0,0.83,0.60), fract(aPh * 7.31));',
-    '  vC = mix(aC, gold, e * 0.90);',
+    '  float ps = aS * s * 3.9 * uPR * (1.0 + e * 0.95) * (0.55 + 0.45 * ie);',
+    '  gl_PointSize = clamp(ps, 1.0 * uPR, 72.0 * uPR);',
+    /* 散开后变成冰蓝雪花：雪地上用冷白+淡蓝才看得清，不用金白（白底会糊） */
+    '  vec3 ice = mix(vec3(0.58,0.76,0.96), vec3(0.80,0.89,1.0), fract(aPh * 5.37));',
+    '  vC = mix(aC, ice, e * 0.96);',
+    '  vE = e;',
+    '  vRot = uTime * (0.25 + fract(aPh * 3.1) * 0.55) * (fract(aPh * 9.7) < 0.5 ? -1.0 : 1.0);',
     '}'
   ].join('\n');
 
@@ -311,14 +315,25 @@
     'precision mediump float;',
     'varying vec3 vC;',
     'varying float vA;',
+    'varying float vE;',
+    'varying float vRot;',
     'void main(){',
     '  vec2 q = gl_PointCoord - 0.5;',
+    '  float sn = sin(vRot), cs = cos(vRot);',
+    '  q = vec2(q.x * cs - q.y * sn, q.x * sn + q.y * cs);',
     '  float r = length(q) * 2.0;',
-    '  float f = max(0.0, 1.0 - r);',
-    '  float a = pow(f, 1.7);',
-    '  float core = pow(f, 8.0);',
-    '  vec3 col = min(vec3(1.0), vC * (0.94 + 0.20 * core));',
-    '  float alpha = a * vA;',
+    '  float ang = atan(q.y, q.x);',
+    /* 六角雪花：三条主轴 ±60° 的细臂 + 分叉 */
+    '  float arm = pow(abs(cos(ang * 3.0)), 16.0);',
+    '  float branch = pow(abs(cos((ang + 0.52) * 3.0)), 28.0) * smoothstep(0.30, 0.72, r);',
+    '  float flake = max(arm, branch * 0.75) * smoothstep(1.02, 0.20, r);',
+    '  float hub = smoothstep(0.26, 0.0, r) * 0.9;',
+    '  flake = max(flake, hub);',
+    /* 树态是柔和圆点，散开态按 vE 过渡成雪花 */
+    '  float roundA = pow(max(0.0, 1.0 - r), 1.7);',
+    '  float shape = mix(roundA, flake, clamp(vE * 1.35, 0.0, 1.0));',
+    '  vec3 col = min(vec3(1.0), vC * (0.96 + 0.16 * hub));',
+    '  float alpha = shape * vA;',
     '  gl_FragColor = vec4(col * alpha, alpha);',
     '}'
   ].join('\n');
@@ -507,21 +522,8 @@
     if (!window.STARS || !STARS.tookFrame) return;
     if (reveal < 0.02) return;
 
-    /* 散开时雪地淡出为深蓝星云洞，金白星尘在上面才亮（参考视频的夜空） */
-    var hole = A.smooth(0.05, 0.72, prog);
-    if (hole > 0.01) {
-      var HR = Math.max(A.W, A.H) * 0.80;
-      var hy = A.oy * 0.92;
-      var hgg = ctx.createRadialGradient(A.cx, hy, 0, A.cx, hy, HR);
-      hgg.addColorStop(0, 'rgba(3,8,28,' + (0.97 * hole).toFixed(3) + ')');
-      hgg.addColorStop(0.52, 'rgba(6,17,47,' + (0.91 * hole).toFixed(3) + ')');
-      hgg.addColorStop(1, 'rgba(12,30,64,' + (0.64 * hole).toFixed(3) + ')');
-      ctx.fillStyle = hgg;
-      ctx.fillRect(0, 0, A.W, A.H);
-    }
-
-    /* 散开后保留一层淡树影：树始终是画面主体，礼物环绕在它周围 */
-    var ghost = 0.06 * A.smooth(0.82, 1.0, prog);
+    /* 保持雪天背景不变：散开时不覆盖深蓝夜空，雪花在雪地上飞散 */
+    var ghost = 0.055 * A.smooth(0.82, 1.0, prog);
     var ga = Math.max(ghost, (1 - prog) * Math.min(1, reveal * 1.4));
 
     /* 树背后的淡粉霜雾 */
@@ -615,8 +617,8 @@
   TREE.drawSpiral = function (ctx, t) {
     if (introOn && introT < 0.30) return;
 
-    /* 散开态：螺旋缎带化为几圈金白光环，像树的骨架留在星尘中央 */
-    var ringA = A.smooth(0.35, 0.92, prog);
+    /* 散开态：螺旋缎带化为几圈冰蓝光环，像树的骨架留在雪花中央 */
+    var ringA = A.smooth(0.35, 0.92, prog) * 0.65;
     if (ringA > 0.01) {
       ctx.lineCap = 'round';
       for (var rk = 0; rk < 4; rk++) {
@@ -630,10 +632,10 @@
           if (rj === 0) ctx.moveTo(A.projX(), A.projY());
           else ctx.lineTo(A.projX(), A.projY());
         }
-        ctx.strokeStyle = 'rgba(138,198,255,' + (0.13 * ringA).toFixed(3) + ')';
+        ctx.strokeStyle = 'rgba(150,196,238,' + (0.11 * ringA).toFixed(3) + ')';
         ctx.lineWidth = 7; ctx.stroke();
-        ctx.strokeStyle = 'rgba(255,238,205,' + (0.34 * ringA * (1 - rk * 0.12)).toFixed(3) + ')';
-        ctx.lineWidth = 2.2; ctx.stroke();
+        ctx.strokeStyle = 'rgba(246,252,255,' + (0.30 * ringA * (1 - rk * 0.12)).toFixed(3) + ')';
+        ctx.lineWidth = 2.0; ctx.stroke();
       }
     }
 

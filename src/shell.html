@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-CN" data-build="christmas-tree-v25-scatter">
+<html lang="zh-CN" data-build="christmas-tree-v26-snow">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no" />
@@ -74,8 +74,12 @@
   <div class="v176-title">MERRY CHRISTMAS · 场景定制</div>
 
   <div class="v176-sub">祝福语录</div>
-  <input type="text" id="v176-l1" value="亲爱的你" maxlength="24" />
-  <input type="text" id="v176-l2" value="圣诞快乐！" maxlength="24" />
+  <input type="text" id="v176-l1" value="亲爱的你" maxlength="24" placeholder="称呼，如：亲爱的你" />
+  <textarea id="v176-poem" rows="5" placeholder="多行祝福，每行一句…">圣诞快乐！
+但愿这个冬天，暖意常在
+在无法预知的未来里
+我们平安就好。
+祝眉目舒展，顺遂无虞</textarea>
 
   <div class="v176-sub">文字样式</div>
   <div class="v176-row"><span>字号</span><input type="range" id="v176-size" min="24" max="64" value="44" /><span>px</span></div>
@@ -90,6 +94,11 @@
     <button class="v176-btn" id="btn-upload" type="button">上传照片</button>
     <button class="v176-btn" id="btn-manage" type="button">管理礼物</button>
   </div>
+
+  <div class="v176-actions">
+    <button class="v176-btn save" id="btn-save" type="button">保存全部</button>
+  </div>
+  <div class="save-status" id="save-status">文字与设置自动保存 · 照片保存在本机</div>
 
   <div class="v176-hint">
     SPACE 聚合 · Z 散开 · X 重播开场 · H 隐藏界面 · M 管理照片<br />也可把照片直接拖进画面
