@@ -637,7 +637,8 @@ body.v176-hidden .gift-hint { opacity: 0 !important; pointer-events: none !impor
     <div class="surprise" id="surprise" style="display:none">
       <div class="surprise-icon">✦</div>
       <h3>这里藏着一份圣诞惊喜</h3>
-      <p>还没有放入照片。<br />去「管理礼物」，把一张回忆装进这个礼物盒吧。</p>
+      <p>还没有放入照片。<br />把一张回忆装进这个礼物盒吧。</p>
+      <button class="mg-btn" id="surprise-upload" type="button">上传照片</button>
     </div>
     <div class="photo-cap" id="photo-cap"></div>
   </div>
@@ -2426,6 +2427,8 @@ body.v176-hidden .gift-hint { opacity: 0 !important; pointer-events: none !impor
       pendingSlot = free || 'g1';
       el.file.click();
     };
+    var spBtn = document.getElementById('surprise-upload');
+    if (spBtn) spBtn.onclick = function () { PHOTOS.openManage(); };
     var mgBtn = document.getElementById('btn-manage');
     if (mgBtn) mgBtn.onclick = function () { PHOTOS.openManage(); };
 

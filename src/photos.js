@@ -302,6 +302,8 @@
       pendingSlot = free || 'g1';
       el.file.click();
     };
+    var spBtn = document.getElementById('surprise-upload');
+    if (spBtn) spBtn.onclick = function () { PHOTOS.openManage(); };
     var mgBtn = document.getElementById('btn-manage');
     if (mgBtn) mgBtn.onclick = function () { PHOTOS.openManage(); };
 
