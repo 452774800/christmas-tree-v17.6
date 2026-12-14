@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-CN" data-build="christmas-tree-v24-ring3d">
+<html lang="zh-CN" data-build="christmas-tree-v25-scatter">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no" />
@@ -51,6 +51,21 @@ body {
 }
 body.ready .code-card { opacity: 0.92; transform: none; }
 body.scattered .code-card { opacity: 0.18; }
+/* 散开后背景变深蓝星云：文字转亮色保证可读（呼应参考视频的白色 UI） */
+body.scattered .blessing-script,
+body.scattered .blessing-to,
+body.scattered .blessing-poem,
+body.scattered .blessing-count,
+body.scattered .blessing-count b {
+  color: rgba(255, 240, 220, 0.94) !important;
+  text-shadow: 0 2px 16px rgba(0, 0, 0, 0.65);
+}
+body.scattered .blessing-rule {
+  background: linear-gradient(90deg, rgba(255, 224, 192, 0.55), rgba(255, 224, 192, 0)) !important;
+}
+body.scattered .blessing-rule i { color: #FFE7C9 !important; }
+body.scattered .gift-hint,
+body.scattered .v176-pill { color: rgba(255, 240, 220, 0.92) !important; }
 .code-head {
   display: flex; align-items: center; gap: 7px;
   padding-bottom: 8px; margin-bottom: 8px;
@@ -1319,16 +1334,17 @@ body.introing .toast { opacity: 0 !important; pointer-events: none !important; }
     '#F56AA8'   // 7 缎带粉
   ];
 
+  /* 散开目标：以画面中心为原点的立体星尘云（复刻抖音视频的飞散形态）
+     半径偏向中心密集、边缘稀疏；aB 让粒子在过渡期沿径向向外飞散成拖尾。 */
   function setScatter(o, h) {
-    var uu, vv, bx, by;
-    if (h > 0.62) { uu = A.rnd(-1.04, 1.04); vv = -A.rnd(0.0, 1.04); }
-    else if (h > 0.32) { uu = (Math.random() < 0.5 ? -1 : 1) * A.rnd(0.06, 1.04); vv = A.rnd(-1.0, 1.0); }
-    else { uu = A.rnd(-1.04, 1.04); vv = A.rnd(0.0, 1.04); }
-    if (Math.random() < 0.34) { uu = A.rnd(-1.04, 1.04); vv = A.rnd(-1.04, 1.04); }
-    if (h > 0.62) { bx = A.rnd(-1.5, 1.5); by = A.rnd(0.5, 2.6); }
-    else if (h > 0.32) { bx = (Math.random() < 0.5 ? -1 : 1) * A.rnd(1.2, 2.9); by = A.rnd(-0.9, 0.9); }
-    else { bx = A.rnd(-1.5, 1.5); by = -A.rnd(0.4, 2.2); }
-    data[o + 3] = uu; data[o + 4] = vv; data[o + 5] = A.rnd(14, 42);
+    var ang = Math.random() * TAU;
+    var rr = Math.pow(Math.random(), 1.45) * 1.06;
+    var uu = Math.cos(ang) * rr;
+    var vv = Math.sin(ang) * rr * 0.84;
+    var bx = Math.cos(ang) * A.rnd(0.35, 1.55);
+    var by = Math.sin(ang) * A.rnd(0.30, 1.25);
+    data[o + 3] = uu; data[o + 4] = vv;
+    data[o + 5] = A.rnd(11, 40) * (1 - rr * 0.18);
     data[o + 9] = bx; data[o + 10] = by;
   }
 
@@ -1527,15 +1543,17 @@ body.introing .toast { opacity: 0 !important; pointer-events: none !important; }
     '  } else {',
     '    fl = 0.84 + 0.28 * pow(max(0.0, sin(uTime * 0.9 + ph * 4.1)), 6.0);',
     '  }',
-    '  float starA = 1.0 + e * (0.34 * (22.0 / d) + 0.02);',
-    '  float al = aA * rv * tw * fl * uBright * starA * mix(1.0, 0.58, e);',
+    '  float starA = 1.0 + e * (0.60 * (22.0 / d) + 0.10);',
+    '  float al = aA * rv * tw * fl * uBright * starA * mix(1.0, 0.94, e);',
     '  al *= mix(0.02, 1.0, ie);',
     '  al *= mix(1.0, 0.72 + 0.4 * pow(max(0.0, sin(uTime * 2.1 + ph * 2.7)), 2.0), e);',
     '  al *= clamp(1.14 - d * 0.010, 0.70, 1.05);',
     '  vA = clamp(al, 0.0, 0.96) * uAlphaMul;',
-    '  float ps = aS * s * 3.9 * uPR * (1.0 - e * 0.42) * (0.55 + 0.45 * ie);',
+    '  float ps = aS * s * 3.9 * uPR * (1.0 - e * 0.16) * (0.55 + 0.45 * ie);',
     '  gl_PointSize = clamp(ps, 1.0 * uPR, 62.0 * uPR);',
-    '  vC = aC;',
+    /* 散开后变成金白星尘（参考视频），在深蓝星云洞上才够亮 */
+    '  vec3 gold = mix(vec3(1.0,0.95,0.82), vec3(1.0,0.83,0.60), fract(aPh * 7.31));',
+    '  vC = mix(aC, gold, e * 0.90);',
     '}'
   ].join('\n');
 
@@ -1738,8 +1756,22 @@ body.introing .toast { opacity: 0 !important; pointer-events: none !important; }
   TREE.drawBody = function (ctx, t) {
     if (!window.STARS || !STARS.tookFrame) return;
     if (reveal < 0.02) return;
+
+    /* 散开时雪地淡出为深蓝星云洞，金白星尘在上面才亮（参考视频的夜空） */
+    var hole = A.smooth(0.05, 0.72, prog);
+    if (hole > 0.01) {
+      var HR = Math.max(A.W, A.H) * 0.80;
+      var hy = A.oy * 0.92;
+      var hgg = ctx.createRadialGradient(A.cx, hy, 0, A.cx, hy, HR);
+      hgg.addColorStop(0, 'rgba(3,8,28,' + (0.97 * hole).toFixed(3) + ')');
+      hgg.addColorStop(0.52, 'rgba(6,17,47,' + (0.91 * hole).toFixed(3) + ')');
+      hgg.addColorStop(1, 'rgba(12,30,64,' + (0.64 * hole).toFixed(3) + ')');
+      ctx.fillStyle = hgg;
+      ctx.fillRect(0, 0, A.W, A.H);
+    }
+
     /* 散开后保留一层淡树影：树始终是画面主体，礼物环绕在它周围 */
-    var ghost = 0.11 * A.smooth(0.82, 1.0, prog);
+    var ghost = 0.06 * A.smooth(0.82, 1.0, prog);
     var ga = Math.max(ghost, (1 - prog) * Math.min(1, reveal * 1.4));
 
     /* 树背后的淡粉霜雾 */
@@ -1832,6 +1864,29 @@ body.introing .toast { opacity: 0 !important; pointer-events: none !important; }
      ====================================================================== */
   TREE.drawSpiral = function (ctx, t) {
     if (introOn && introT < 0.30) return;
+
+    /* 散开态：螺旋缎带化为几圈金白光环，像树的骨架留在星尘中央 */
+    var ringA = A.smooth(0.35, 0.92, prog);
+    if (ringA > 0.01) {
+      ctx.lineCap = 'round';
+      for (var rk = 0; rk < 4; rk++) {
+        var ry2 = BASE_Y + 0.9 + rk * 1.18;
+        var rw = 2.9 - rk * 0.52;
+        ctx.beginPath();
+        for (var rj = 0; rj <= 96; rj++) {
+          var ra = rj / 96 * TAU + t * 0.12 * (rk % 2 ? -1 : 1);
+          A.proj(A.treeX + Math.cos(ra) * rw, ry2 + Math.sin(ra * 2) * 0.05,
+            Math.sin(ra) * rw * 0.55);
+          if (rj === 0) ctx.moveTo(A.projX(), A.projY());
+          else ctx.lineTo(A.projX(), A.projY());
+        }
+        ctx.strokeStyle = 'rgba(138,198,255,' + (0.13 * ringA).toFixed(3) + ')';
+        ctx.lineWidth = 7; ctx.stroke();
+        ctx.strokeStyle = 'rgba(255,238,205,' + (0.34 * ringA * (1 - rk * 0.12)).toFixed(3) + ')';
+        ctx.lineWidth = 2.2; ctx.stroke();
+      }
+    }
+
     var ga = (1 - prog) * A.smooth(0.62, 1.0, introT);
     if (ga <= 0.01) return;
     var visible = A.smooth(0.55, 1.0, introT);
@@ -2650,6 +2705,102 @@ body.introing .toast { opacity: 0 !important; pointer-events: none !important; }
     }
   }
 
+  /* ---------------- 散开态：星尘云中悬浮的小礼物与发光照片卡 ---------------- */
+  var floaties = [];
+  (function () {
+    var C = ['#E5485C', '#2E8B6B', '#F7FAFF', '#E58BB2', '#D9AF6B', '#9FBEE0'];
+    for (var i = 0; i < 48; i++) {
+      floaties.push({
+        x: A.rnd(-1, 1), y: A.rnd(-1, 1), z: A.rnd(0.45, 1),
+        size: A.rnd(4, 10), color: C[i % C.length],
+        ph: Math.random() * TAU, sp: A.rnd(0.4, 1.2)
+      });
+    }
+  })();
+  var photoImgs = {};
+
+  function photoImage(url) {
+    if (!url) return null;
+    if (photoImgs[url]) return photoImgs[url].complete && photoImgs[url].naturalWidth ? photoImgs[url] : null;
+    var im = new Image(); im.src = url; photoImgs[url] = im;
+    return null;
+  }
+
+  function drawFloaties(ctx, t, prog) {
+    var a = A.smooth(0.42, 0.96, prog);
+    if (a <= 0.01) return;
+    var cxp = A.cx, cyp = A.oy * 0.92;
+
+    /* 悬浮小礼物：极坐标铺满星尘云，轻微漂浮 */
+    for (var i = 0; i < floaties.length; i++) {
+      var f = floaties[i];
+      var sx = cxp + f.x * A.W * 0.47 + Math.sin(t * f.sp + f.ph) * 8;
+      var sy = cyp + f.y * A.H * 0.42 + Math.cos(t * f.sp * 0.8 + f.ph) * 7;
+      var s = f.size * f.z;
+      var tw = 0.52 + 0.40 * Math.sin(t * 2.2 + f.ph);
+      ctx.save();
+      ctx.globalAlpha = a * tw;
+      ctx.translate(sx, sy);
+      ctx.rotate(Math.sin(t * 0.5 + f.ph) * 0.10);
+      ctx.fillStyle = f.color;
+      ctx.fillRect(-s, -s, s * 2, s * 2);
+      ctx.fillStyle = 'rgba(255,255,255,0.78)';
+      ctx.fillRect(-s * 0.18, -s, s * 0.36, s * 2);
+      ctx.fillRect(-s, -s * 0.18, s * 2, s * 0.36);
+      ctx.strokeStyle = 'rgba(255,255,255,0.9)';
+      ctx.lineWidth = Math.max(0.7, s * 0.12);
+      ctx.beginPath(); ctx.arc(-s * 0.52, -s * 1.22, s * 0.48, 0, TAU); ctx.stroke();
+      ctx.beginPath(); ctx.arc(s * 0.52, -s * 1.22, s * 0.48, 0, TAU); ctx.stroke();
+      ctx.restore();
+    }
+    ctx.globalAlpha = 1;
+
+    /* 发光照片卡：取已放入礼物的照片，围绕星尘云中心缓缓转动 */
+    var slides = [];
+    if (window.PHOTOS) {
+      for (var j = 1; j <= COUNT && slides.length < 4; j++) {
+        var rec = window.PHOTOS.get('g' + j);
+        if (rec && rec.url) slides.push(rec.url);
+      }
+    }
+    if (!slides.length) slides = [null, null, null];
+    for (var k = 0; k < slides.length; k++) {
+      var ang = k / slides.length * TAU + t * 0.07;
+      var px = cxp + Math.cos(ang) * A.W * 0.13;
+      var py = cyp + Math.sin(ang) * A.H * 0.11;
+      var w = Math.min(64, A.W * 0.14), h = w * 0.74;
+      ctx.save();
+      ctx.globalAlpha = a * 0.94;
+      ctx.translate(px, py);
+      ctx.rotate(Math.sin(t * 0.6 + k) * 0.05);
+      var gg = ctx.createRadialGradient(0, 0, 0, 0, 0, w * 1.7);
+      gg.addColorStop(0, 'rgba(255,235,195,0.62)');
+      gg.addColorStop(1, 'rgba(255,235,195,0)');
+      ctx.fillStyle = gg;
+      ctx.fillRect(-w * 1.7, -w * 1.7, w * 3.4, w * 3.4);
+      ctx.fillStyle = 'rgba(255,255,255,0.96)';
+      ctx.fillRect(-w / 2 - 3, -h / 2 - 3, w + 6, h + 6);
+      ctx.fillStyle = 'rgba(120,160,210,0.28)';
+      ctx.fillRect(-w / 2, -h / 2, w, h);
+      var im = photoImage(slides[k]);
+      if (im) {
+        var sc = Math.min(w / im.naturalWidth, h / im.naturalHeight);
+        var iw = im.naturalWidth * sc, ih = im.naturalHeight * sc;
+        ctx.drawImage(im, -iw / 2, -ih / 2, iw, ih);
+      } else {
+        ctx.fillStyle = 'rgba(255,255,255,0.95)';
+        ctx.font = Math.round(w * 0.42) + 'px Georgia, serif';
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText('✦', 0, 0);
+      }
+      ctx.strokeStyle = 'rgba(255,255,255,0.9)';
+      ctx.lineWidth = 1.2;
+      ctx.strokeRect(-w / 2 - 3, -h / 2 - 3, w + 6, h + 6);
+      ctx.restore();
+    }
+    ctx.globalAlpha = 1;
+  }
+
   /* ---------------- 对外 ---------------- */
   GIFTS.setEnabled = function (v) { enabled = !!v; };
   GIFTS.count = function () { return COUNT; };
@@ -2695,6 +2846,7 @@ body.introing .toast { opacity: 0 !important; pointer-events: none !important; }
     update(dt, t);
     drawTracks(ctx, t, A.smooth(0.55, 0.98, window.TREE.getProg()));
     for (var i = 0; i < boxes.length; i++) drawBox(ctx, boxes[i], t);
+    drawFloaties(ctx, t, window.TREE.getProg());
     drawBurst(ctx, dt);
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = 'source-over';
@@ -3486,7 +3638,7 @@ body.introing .toast { opacity: 0 !important; pointer-events: none !important; }
 
   /* ---------- 对外 API（保持与原版兼容，手势模块直接复用） ---------- */
   window.__TREE__ = {
-    version: 'v24-ring3d',
+    version: 'v25-scatter',
     replay: function () { T.replay(); },
     setBlessing: function (a, b) {
       var to = $('blessing-to');

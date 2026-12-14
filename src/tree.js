@@ -84,16 +84,17 @@
     '#F56AA8'   // 7 缎带粉
   ];
 
+  /* 散开目标：以画面中心为原点的立体星尘云（复刻抖音视频的飞散形态）
+     半径偏向中心密集、边缘稀疏；aB 让粒子在过渡期沿径向向外飞散成拖尾。 */
   function setScatter(o, h) {
-    var uu, vv, bx, by;
-    if (h > 0.62) { uu = A.rnd(-1.04, 1.04); vv = -A.rnd(0.0, 1.04); }
-    else if (h > 0.32) { uu = (Math.random() < 0.5 ? -1 : 1) * A.rnd(0.06, 1.04); vv = A.rnd(-1.0, 1.0); }
-    else { uu = A.rnd(-1.04, 1.04); vv = A.rnd(0.0, 1.04); }
-    if (Math.random() < 0.34) { uu = A.rnd(-1.04, 1.04); vv = A.rnd(-1.04, 1.04); }
-    if (h > 0.62) { bx = A.rnd(-1.5, 1.5); by = A.rnd(0.5, 2.6); }
-    else if (h > 0.32) { bx = (Math.random() < 0.5 ? -1 : 1) * A.rnd(1.2, 2.9); by = A.rnd(-0.9, 0.9); }
-    else { bx = A.rnd(-1.5, 1.5); by = -A.rnd(0.4, 2.2); }
-    data[o + 3] = uu; data[o + 4] = vv; data[o + 5] = A.rnd(14, 42);
+    var ang = Math.random() * TAU;
+    var rr = Math.pow(Math.random(), 1.45) * 1.06;
+    var uu = Math.cos(ang) * rr;
+    var vv = Math.sin(ang) * rr * 0.84;
+    var bx = Math.cos(ang) * A.rnd(0.35, 1.55);
+    var by = Math.sin(ang) * A.rnd(0.30, 1.25);
+    data[o + 3] = uu; data[o + 4] = vv;
+    data[o + 5] = A.rnd(11, 40) * (1 - rr * 0.18);
     data[o + 9] = bx; data[o + 10] = by;
   }
 
@@ -292,15 +293,17 @@
     '  } else {',
     '    fl = 0.84 + 0.28 * pow(max(0.0, sin(uTime * 0.9 + ph * 4.1)), 6.0);',
     '  }',
-    '  float starA = 1.0 + e * (0.34 * (22.0 / d) + 0.02);',
-    '  float al = aA * rv * tw * fl * uBright * starA * mix(1.0, 0.58, e);',
+    '  float starA = 1.0 + e * (0.60 * (22.0 / d) + 0.10);',
+    '  float al = aA * rv * tw * fl * uBright * starA * mix(1.0, 0.94, e);',
     '  al *= mix(0.02, 1.0, ie);',
     '  al *= mix(1.0, 0.72 + 0.4 * pow(max(0.0, sin(uTime * 2.1 + ph * 2.7)), 2.0), e);',
     '  al *= clamp(1.14 - d * 0.010, 0.70, 1.05);',
     '  vA = clamp(al, 0.0, 0.96) * uAlphaMul;',
-    '  float ps = aS * s * 3.9 * uPR * (1.0 - e * 0.42) * (0.55 + 0.45 * ie);',
+    '  float ps = aS * s * 3.9 * uPR * (1.0 - e * 0.16) * (0.55 + 0.45 * ie);',
     '  gl_PointSize = clamp(ps, 1.0 * uPR, 62.0 * uPR);',
-    '  vC = aC;',
+    /* 散开后变成金白星尘（参考视频），在深蓝星云洞上才够亮 */
+    '  vec3 gold = mix(vec3(1.0,0.95,0.82), vec3(1.0,0.83,0.60), fract(aPh * 7.31));',
+    '  vC = mix(aC, gold, e * 0.90);',
     '}'
   ].join('\n');
 
@@ -503,8 +506,22 @@
   TREE.drawBody = function (ctx, t) {
     if (!window.STARS || !STARS.tookFrame) return;
     if (reveal < 0.02) return;
+
+    /* 散开时雪地淡出为深蓝星云洞，金白星尘在上面才亮（参考视频的夜空） */
+    var hole = A.smooth(0.05, 0.72, prog);
+    if (hole > 0.01) {
+      var HR = Math.max(A.W, A.H) * 0.80;
+      var hy = A.oy * 0.92;
+      var hgg = ctx.createRadialGradient(A.cx, hy, 0, A.cx, hy, HR);
+      hgg.addColorStop(0, 'rgba(3,8,28,' + (0.97 * hole).toFixed(3) + ')');
+      hgg.addColorStop(0.52, 'rgba(6,17,47,' + (0.91 * hole).toFixed(3) + ')');
+      hgg.addColorStop(1, 'rgba(12,30,64,' + (0.64 * hole).toFixed(3) + ')');
+      ctx.fillStyle = hgg;
+      ctx.fillRect(0, 0, A.W, A.H);
+    }
+
     /* 散开后保留一层淡树影：树始终是画面主体，礼物环绕在它周围 */
-    var ghost = 0.11 * A.smooth(0.82, 1.0, prog);
+    var ghost = 0.06 * A.smooth(0.82, 1.0, prog);
     var ga = Math.max(ghost, (1 - prog) * Math.min(1, reveal * 1.4));
 
     /* 树背后的淡粉霜雾 */
@@ -597,6 +614,29 @@
      ====================================================================== */
   TREE.drawSpiral = function (ctx, t) {
     if (introOn && introT < 0.30) return;
+
+    /* 散开态：螺旋缎带化为几圈金白光环，像树的骨架留在星尘中央 */
+    var ringA = A.smooth(0.35, 0.92, prog);
+    if (ringA > 0.01) {
+      ctx.lineCap = 'round';
+      for (var rk = 0; rk < 4; rk++) {
+        var ry2 = BASE_Y + 0.9 + rk * 1.18;
+        var rw = 2.9 - rk * 0.52;
+        ctx.beginPath();
+        for (var rj = 0; rj <= 96; rj++) {
+          var ra = rj / 96 * TAU + t * 0.12 * (rk % 2 ? -1 : 1);
+          A.proj(A.treeX + Math.cos(ra) * rw, ry2 + Math.sin(ra * 2) * 0.05,
+            Math.sin(ra) * rw * 0.55);
+          if (rj === 0) ctx.moveTo(A.projX(), A.projY());
+          else ctx.lineTo(A.projX(), A.projY());
+        }
+        ctx.strokeStyle = 'rgba(138,198,255,' + (0.13 * ringA).toFixed(3) + ')';
+        ctx.lineWidth = 7; ctx.stroke();
+        ctx.strokeStyle = 'rgba(255,238,205,' + (0.34 * ringA * (1 - rk * 0.12)).toFixed(3) + ')';
+        ctx.lineWidth = 2.2; ctx.stroke();
+      }
+    }
+
     var ga = (1 - prog) * A.smooth(0.62, 1.0, introT);
     if (ga <= 0.01) return;
     var visible = A.smooth(0.55, 1.0, introT);

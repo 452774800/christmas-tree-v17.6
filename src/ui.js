@@ -166,7 +166,7 @@
 
   /* ---------- 对外 API（保持与原版兼容，手势模块直接复用） ---------- */
   window.__TREE__ = {
-    version: 'v24-ring3d',
+    version: 'v25-scatter',
     replay: function () { T.replay(); },
     setBlessing: function (a, b) {
       var to = $('blessing-to');

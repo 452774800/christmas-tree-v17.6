@@ -630,6 +630,102 @@
     }
   }
 
+  /* ---------------- 散开态：星尘云中悬浮的小礼物与发光照片卡 ---------------- */
+  var floaties = [];
+  (function () {
+    var C = ['#E5485C', '#2E8B6B', '#F7FAFF', '#E58BB2', '#D9AF6B', '#9FBEE0'];
+    for (var i = 0; i < 48; i++) {
+      floaties.push({
+        x: A.rnd(-1, 1), y: A.rnd(-1, 1), z: A.rnd(0.45, 1),
+        size: A.rnd(4, 10), color: C[i % C.length],
+        ph: Math.random() * TAU, sp: A.rnd(0.4, 1.2)
+      });
+    }
+  })();
+  var photoImgs = {};
+
+  function photoImage(url) {
+    if (!url) return null;
+    if (photoImgs[url]) return photoImgs[url].complete && photoImgs[url].naturalWidth ? photoImgs[url] : null;
+    var im = new Image(); im.src = url; photoImgs[url] = im;
+    return null;
+  }
+
+  function drawFloaties(ctx, t, prog) {
+    var a = A.smooth(0.42, 0.96, prog);
+    if (a <= 0.01) return;
+    var cxp = A.cx, cyp = A.oy * 0.92;
+
+    /* 悬浮小礼物：极坐标铺满星尘云，轻微漂浮 */
+    for (var i = 0; i < floaties.length; i++) {
+      var f = floaties[i];
+      var sx = cxp + f.x * A.W * 0.47 + Math.sin(t * f.sp + f.ph) * 8;
+      var sy = cyp + f.y * A.H * 0.42 + Math.cos(t * f.sp * 0.8 + f.ph) * 7;
+      var s = f.size * f.z;
+      var tw = 0.52 + 0.40 * Math.sin(t * 2.2 + f.ph);
+      ctx.save();
+      ctx.globalAlpha = a * tw;
+      ctx.translate(sx, sy);
+      ctx.rotate(Math.sin(t * 0.5 + f.ph) * 0.10);
+      ctx.fillStyle = f.color;
+      ctx.fillRect(-s, -s, s * 2, s * 2);
+      ctx.fillStyle = 'rgba(255,255,255,0.78)';
+      ctx.fillRect(-s * 0.18, -s, s * 0.36, s * 2);
+      ctx.fillRect(-s, -s * 0.18, s * 2, s * 0.36);
+      ctx.strokeStyle = 'rgba(255,255,255,0.9)';
+      ctx.lineWidth = Math.max(0.7, s * 0.12);
+      ctx.beginPath(); ctx.arc(-s * 0.52, -s * 1.22, s * 0.48, 0, TAU); ctx.stroke();
+      ctx.beginPath(); ctx.arc(s * 0.52, -s * 1.22, s * 0.48, 0, TAU); ctx.stroke();
+      ctx.restore();
+    }
+    ctx.globalAlpha = 1;
+
+    /* 发光照片卡：取已放入礼物的照片，围绕星尘云中心缓缓转动 */
+    var slides = [];
+    if (window.PHOTOS) {
+      for (var j = 1; j <= COUNT && slides.length < 4; j++) {
+        var rec = window.PHOTOS.get('g' + j);
+        if (rec && rec.url) slides.push(rec.url);
+      }
+    }
+    if (!slides.length) slides = [null, null, null];
+    for (var k = 0; k < slides.length; k++) {
+      var ang = k / slides.length * TAU + t * 0.07;
+      var px = cxp + Math.cos(ang) * A.W * 0.13;
+      var py = cyp + Math.sin(ang) * A.H * 0.11;
+      var w = Math.min(64, A.W * 0.14), h = w * 0.74;
+      ctx.save();
+      ctx.globalAlpha = a * 0.94;
+      ctx.translate(px, py);
+      ctx.rotate(Math.sin(t * 0.6 + k) * 0.05);
+      var gg = ctx.createRadialGradient(0, 0, 0, 0, 0, w * 1.7);
+      gg.addColorStop(0, 'rgba(255,235,195,0.62)');
+      gg.addColorStop(1, 'rgba(255,235,195,0)');
+      ctx.fillStyle = gg;
+      ctx.fillRect(-w * 1.7, -w * 1.7, w * 3.4, w * 3.4);
+      ctx.fillStyle = 'rgba(255,255,255,0.96)';
+      ctx.fillRect(-w / 2 - 3, -h / 2 - 3, w + 6, h + 6);
+      ctx.fillStyle = 'rgba(120,160,210,0.28)';
+      ctx.fillRect(-w / 2, -h / 2, w, h);
+      var im = photoImage(slides[k]);
+      if (im) {
+        var sc = Math.min(w / im.naturalWidth, h / im.naturalHeight);
+        var iw = im.naturalWidth * sc, ih = im.naturalHeight * sc;
+        ctx.drawImage(im, -iw / 2, -ih / 2, iw, ih);
+      } else {
+        ctx.fillStyle = 'rgba(255,255,255,0.95)';
+        ctx.font = Math.round(w * 0.42) + 'px Georgia, serif';
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText('✦', 0, 0);
+      }
+      ctx.strokeStyle = 'rgba(255,255,255,0.9)';
+      ctx.lineWidth = 1.2;
+      ctx.strokeRect(-w / 2 - 3, -h / 2 - 3, w + 6, h + 6);
+      ctx.restore();
+    }
+    ctx.globalAlpha = 1;
+  }
+
   /* ---------------- 对外 ---------------- */
   GIFTS.setEnabled = function (v) { enabled = !!v; };
   GIFTS.count = function () { return COUNT; };
@@ -675,6 +771,7 @@
     update(dt, t);
     drawTracks(ctx, t, A.smooth(0.55, 0.98, window.TREE.getProg()));
     for (var i = 0; i < boxes.length; i++) drawBox(ctx, boxes[i], t);
+    drawFloaties(ctx, t, window.TREE.getProg());
     drawBurst(ctx, dt);
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = 'source-over';
