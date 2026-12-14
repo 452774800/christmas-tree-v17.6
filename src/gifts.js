@@ -73,14 +73,17 @@
     var portrait = A.W / A.H < 0.86;
     var ang = RING_ANG[i] + 0.18;
     var ca = Math.cos(ang), sa = Math.sin(ang);
-    var rx = portrait ? 0.64 : 0.82;
-    var ry = portrait ? 0.34 : 0.25;
-    var cy = portrait ? 0.54 : 0.55;
-    var ax = ca * rx - (portrait ? 0 : 0.06);
-    var ay = cy + sa * ry;
     var front = (sa + 1) * 0.5;                 // 0=最远（后半），1=最近（前半）
-    var d = portrait ? 31 - front * 10 : 29 - front * 9;
-    var s = (portrait ? 0.34 : 0.42) + front * (portrait ? 0.14 : 0.22);
+    var rx = portrait ? 0.62 : 0.80;
+    var ry = portrait ? 0.40 : 0.32;
+    var cy = portrait ? 0.35 : 0.45;
+    /* 真透视：后排环面横向收窄、前排展开，形成倾斜的立体碗口，
+       而不是 x 不随深度变化的平面椭圆；同时避免环两端前后排叠在一起 */
+    var persp = 0.66 + 0.34 * front;
+    var ax = ca * rx * persp - (portrait ? 0 : 0.05);
+    var ay = cy + sa * ry;
+    var d = portrait ? 33 - front * 14 : 30 - front * 10;
+    var s = (portrait ? 0.28 : 0.36) + front * (portrait ? 0.14 : 0.22);
     return {
       ax: A.clamp(ax, -0.86, 0.86),
       ay: A.clamp(ay, 0.04, 0.90),
@@ -546,9 +549,9 @@
     if (alpha < 0.02) return;
     var portrait = A.W / A.H < 0.86;
     var cx = A.cx - (portrait ? 0 : 0.06 * A.W * 0.5);
-    var cy = A.oy + (portrait ? 0.54 : 0.55) * A.H * 0.5;
-    var rx = (portrait ? 0.64 : 0.82) * A.W * 0.5;
-    var ry = (portrait ? 0.34 : 0.25) * A.H * 0.5;
+    var cy = A.oy + (portrait ? 0.35 : 0.45) * A.H * 0.5;
+    var rx = (portrait ? 0.62 : 0.80) * A.W * 0.5;
+    var ry = (portrait ? 0.40 : 0.32) * A.H * 0.5;
     ctx.save();
     ctx.setLineDash([2, 12]);
     ctx.lineWidth = 1;

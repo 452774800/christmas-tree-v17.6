@@ -502,8 +502,10 @@
      ====================================================================== */
   TREE.drawBody = function (ctx, t) {
     if (!window.STARS || !STARS.tookFrame) return;
-    if (reveal < 0.02 || prog > 0.96) return;
-    var ga = (1 - prog) * Math.min(1, reveal * 1.4);
+    if (reveal < 0.02) return;
+    /* 散开后保留一层淡树影：树始终是画面主体，礼物环绕在它周围 */
+    var ghost = 0.11 * A.smooth(0.82, 1.0, prog);
+    var ga = Math.max(ghost, (1 - prog) * Math.min(1, reveal * 1.4));
 
     /* 树背后的淡粉霜雾 */
     A.proj(A.treeX, BASE_Y + H_TREE * 0.44, 0);
@@ -665,7 +667,7 @@
   }
 
   function drawHeart(ctx, t) {
-    A.proj(A.treeX, TOP_Y + 0.48, 0);
+    A.proj(A.treeX, TOP_Y + 0.14, 0);
     var sx = A.projX(), sy = A.projY(), s = A.projS();
     var R = 0.50 * s * (0.94 + 0.06 * Math.sin(t * 1.4));
     if (R < 1) return;
