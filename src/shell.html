@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-CN" data-build="christmas-tree-v26-snow">
+<html lang="zh-CN" data-build="christmas-tree-v27-share">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no" />
@@ -38,7 +38,7 @@
 <!-- 右侧手写祝福 -->
 <div class="blessing">
   <div class="blessing-script">Merry <em>Christmas</em></div>
-  <div class="blessing-to">TO: <span id="blessing-to">亲爱的你</span></div>
+  <div class="blessing-to">TO: <span id="blessing-to">美丽的岁岁老师</span></div>
   <div class="blessing-rule"><i>✦</i></div>
   <div class="blessing-poem" id="blessing-poem">
     <p>圣诞快乐！</p>
@@ -74,7 +74,7 @@
   <div class="v176-title">MERRY CHRISTMAS · 场景定制</div>
 
   <div class="v176-sub">祝福语录</div>
-  <input type="text" id="v176-l1" value="亲爱的你" maxlength="24" placeholder="称呼，如：亲爱的你" />
+  <input type="text" id="v176-l1" value="美丽的岁岁老师" maxlength="24" placeholder="称呼，如：美丽的岁岁老师" />
   <textarea id="v176-poem" rows="5" placeholder="多行祝福，每行一句…">圣诞快乐！
 但愿这个冬天，暖意常在
 在无法预知的未来里
@@ -97,8 +97,10 @@
 
   <div class="v176-actions">
     <button class="v176-btn save" id="btn-save" type="button">保存全部</button>
+    <button class="v176-btn" id="btn-share" type="button">生成分享链接</button>
   </div>
   <div class="save-status" id="save-status">文字与设置自动保存 · 照片保存在本机</div>
+  <div class="share-note">默认文字已写进线上仓库，打开网址就能看到。自己改的祝福可点「生成分享链接」，发给别人或换设备打开即可还原；照片仍只存在本机浏览器。</div>
 
   <div class="v176-hint">
     SPACE 聚合 · Z 散开 · X 重播开场 · H 隐藏界面 · M 管理照片<br />也可把照片直接拖进画面
@@ -131,7 +133,7 @@
     <div class="mg-head">
       <div>
         <div class="mg-title">20 个圣诞礼物与照片</div>
-        <p class="mg-desc">照片只保存在本机浏览器（IndexedDB），不会上传到任何服务器。<br />支持 JPG / PNG / WEBP，自动压缩到 1600px；也可直接把图片拖进画面。</p>
+        <p class="mg-desc">照片只保存在本机浏览器（IndexedDB），不会上传到任何服务器。祝福文字可用「生成分享链接」跨设备带走。<br />支持 JPG / PNG / WEBP，自动压缩到 1600px；也可直接把图片拖进画面。</p>
       </div>
       <button class="mg-x" id="mg-x" type="button">✕</button>
     </div>

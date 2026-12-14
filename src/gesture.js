@@ -1,6 +1,8 @@
 /* ==========================================================================
-   gesture.js — MediaPipe 手势操控（按需加载，失败自动降级）
+   gesture.js — MediaPipe 手势操控（本地依赖优先，失败自动降级 / 自愈）
    张掌 → 散开星辰 · 握拳 → 聚合成树 · 捏合 → 重播
+   v27 修复：隐藏 video 停止解码、detect 异常被静默吞掉、重复 rAF 链、
+   开场期间意图被丢弃、判定阈值过严、预览双重镜像、GPU delegate 不稳。
    ========================================================================== */
 (function () {
   'use strict';
@@ -11,7 +13,12 @@
   var pinchCool = 0, previewOn = false;
   var el = {};
   var stableMode = 0, stableCount = 0;
-  var lastSeen = 0;   // 最近一次识别到手的时间，用于预览状态显示
+  var lastSeen = 0;
+  var lastTs = 0, detectErrors = 0, lastError = '', rebuilding = false, enableAt = 0;
+  var visionMod = null, fileset = null, modelPath = null, delegation = 'CPU';
+  var pendingMode = null, pendingLabel = '';
+  var diag = { camera: false, model: '', frames: 0, hands: 0, errors: 0 };
+  var lastKind = '';
 
   function say(msg, ms) {
     if (!el.toast) return;
@@ -31,14 +38,10 @@
       if (!previewOn) return;
       var W = el.cam.width, H = el.cam.height;
       g.clearRect(0, 0, W, H);
-      if (el.video.readyState >= 2) {
-        g.save();
-        /* 镜像：与 CSS 上的镜像一致，让骨骼点对准手 */
-        g.translate(W, 0); g.scale(-1, 1);
+      /* canvas 在 CSS 里已整体 scaleX(-1)，这里不能再镜像一次，否则骨骼与画面反向 */
+      if (el.video.readyState >= 2 && el.video.videoWidth) {
         g.drawImage(el.video, 0, 0, W, H);
-        g.restore();
       }
-      /* 手部骨骼 + 识别状态：让手势操控可见 */
       if (previewLM && performance.now() - lastSeen < 900) {
         g.save();
         g.strokeStyle = 'rgba(255,255,255,0.85)';
@@ -58,18 +61,21 @@
         }
         g.restore();
       }
-      /* 状态条 */
       g.save();
-      g.fillStyle = 'rgba(18,10,28,0.62)';
+      g.fillStyle = 'rgba(18,10,28,0.66)';
       g.fillRect(0, H - 22, W, 22);
       g.font = '12px system-ui, sans-serif';
       g.textAlign = 'center'; g.textBaseline = 'middle';
       g.fillStyle = '#FFFFFF';
-      var label = (performance.now() - lastSeen > 900) ? '未检测到手 · 把手放进画面' :
-        (previewKind === 'open' ? '张开手掌 → 散开' :
-          (previewKind === 'fist' ? '握拳 → 聚合' :
-            (previewKind === 'pinch' ? '捏合 → 重播' : '调整手势…')));
-      g.fillText(label + '  (' + previewOpen.toFixed(2) + ')', W / 2, H - 11);
+      var label;
+      if (state === 'loading') label = '模型加载中…';
+      else if (state !== 'live') label = '手势未开启';
+      else if (performance.now() - lastSeen > 900) label = '未检测到手 · 把手放进画面';
+      else label = previewKind === 'open' ? '张开手掌 → 散开' :
+        (previewKind === 'fist' ? '握拳 → 聚合' :
+          (previewKind === 'pinch' ? '捏合 → 重播' : '调整手势…'));
+      var head = state === 'live' ? '● ' : (state === 'loading' ? '… ' : '○ ');
+      g.fillText(head + label + '  (' + previewOpen.toFixed(2) + ')', W / 2, H - 11);
       g.restore();
       requestAnimationFrame(loop);
     })();
@@ -78,13 +84,17 @@
   function disable(quiet) {
     state = 'off';
     previewOn = false;
-    if (el.preview) el.preview.classList.remove('show');
+    if (el.preview) {
+      el.preview.classList.remove('show', 'gesture-live', 'gesture-err');
+    }
     if (el.btn) el.btn.classList.remove('gesture-on');
     if (stream) {
       stream.getTracks().forEach(function (t) { try { t.stop(); } catch (e) { } });
       stream = null;
     }
     try { el.video.srcObject = null; } catch (e) { }
+    diag.camera = false;
+    pendingMode = null;
     if (!quiet) say('手势控制已关闭');
   }
 
@@ -102,8 +112,7 @@
   ];
   var MODEL_URLS = [
     './vendor/mediapipe/hand_landmarker.task',
-    'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task',
-    'https://cdn.jsdmirror.com/npm/@mediapipe/tasks-vision@0.10.3/wasm/hand_landmarker.task'
+    'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task'
   ];
 
   function loadVision() {
@@ -116,30 +125,63 @@
     return next();
   }
 
+  function saveRefs(mod, fs, model, del) {
+    visionMod = mod; fileset = fs; modelPath = model; delegation = del;
+    diag.model = model + ' / ' + del;
+  }
+
   function createLandmarker(mod) {
     var bi = 0;
     function tryBase() {
       if (bi >= WASM_BASES.length) return Promise.reject(new Error('wasm unavailable'));
       var base = WASM_BASES[bi++];
-      return mod.FilesetResolver.forVisionTasks(base).then(function (fileset) {
+      return mod.FilesetResolver.forVisionTasks(base).then(function (fs) {
         var mi = 0;
         function tryModel() {
           if (mi >= MODEL_URLS.length) return Promise.reject(new Error('model unavailable'));
           var model = MODEL_URLS[mi++];
-          var make = function (delegate) {
-            return mod.HandLandmarker.createFromOptions(fileset, {
-              baseOptions: { modelAssetPath: model, delegate: delegate },
+          var make = function (del) {
+            return mod.HandLandmarker.createFromOptions(fs, {
+              baseOptions: { modelAssetPath: model, delegate: del },
               runningMode: 'VIDEO',
               numHands: 1
             });
           };
-          return make('GPU').catch(function () { return make('CPU'); })
-            .catch(tryModel);
+          /* CPU 优先：GPU delegate 在部分驱动/无头环境能创建成功但 detect 会持续抛错 */
+          return make('CPU').then(function (lm) { saveRefs(mod, fs, model, 'CPU'); return lm; })
+            .catch(function () {
+              return make('GPU').then(function (lm) { saveRefs(mod, fs, model, 'GPU'); return lm; })
+                .catch(tryModel);
+            });
         }
         return tryModel();
       }).catch(tryBase);
     }
     return tryBase();
+  }
+
+  /* detect 连续失败时重建（CPU），并把 rAF 链重新拉起来 */
+  function rebuild() {
+    if (rebuilding || !visionMod || !fileset || !modelPath) return;
+    rebuilding = true;
+    var old = landmarker;
+    landmarker = null;
+    try { if (old && old.close) old.close(); } catch (e) { }
+    visionMod.HandLandmarker.createFromOptions(fileset, {
+      baseOptions: { modelAssetPath: modelPath, delegate: 'CPU' },
+      runningMode: 'VIDEO', numHands: 1
+    }).then(function (lm) {
+      landmarker = lm; delegation = 'CPU';
+      detectErrors = 0; lastTs = 0; lvt = -1; rebuilding = false;
+      diag.model = modelPath + ' / CPU (rebuilt)';
+      if (state === 'live') { say('手势识别已自动恢复', 3000); loop(); }
+    }).catch(function (e) {
+      rebuilding = false;
+      lastError = String((e && e.message) || e);
+      console.warn('[gesture] rebuild failed', e);
+      say('手势识别恢复失败，可继续用按钮 / 键盘控制', 4600);
+      if (el.preview) el.preview.classList.add('gesture-err');
+    });
   }
 
   function enable() {
@@ -148,19 +190,25 @@
       return;
     }
     state = 'loading';
-    say('正在启动摄像头与手势模型…', 9000);
+    enableAt = performance.now();
+    detectErrors = 0; lastTs = 0; lvt = -1;
+    pendingMode = null;
+    say('正在启动摄像头…', 9000);
 
     navigator.mediaDevices.getUserMedia({
       video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 30 } },
       audio: false
     }).then(function (s) {
       stream = s;
+      diag.camera = true;
       el.video.srcObject = s;
       return el.video.play().catch(function () { });
     }).then(function () {
       previewOn = true;
       el.preview.classList.add('show');
+      el.preview.classList.remove('gesture-err');
       drawPreview();
+      say('摄像头已开启，正在加载手势模型…', 9000);
       return loadVision();
     }).then(function (mod) {
       return createLandmarker(mod);
@@ -169,16 +217,19 @@
       if (state !== 'loading') return;
       state = 'live';
       el.btn.classList.add('gesture-on');
+      el.preview.classList.add('gesture-live');
       say('手势已开启：张掌散开 · 握拳聚合 · 捏合重播', 4200);
       loop();
     }).catch(function (e) {
       console.warn('[gesture] init failed', e);
+      lastError = String((e && e.message) || e);
       var n = (e && e.name) || '';
-      if (n === 'NotAllowedError' || n === 'SecurityError') say('摄像头权限被拒绝，可在地址栏图标里允许', 4600);
-      else if (n === 'NotFoundError' || n === 'DevicesNotFoundError') say('未找到摄像头，可继续用按钮/键盘控制', 4200);
-      else say('手势模型加载失败（网络问题），已降级为按钮/键盘控制', 5000);
+      if (n === 'NotAllowedError' || n === 'SecurityError') say('摄像头权限被拒绝，请在地址栏图标里允许后重试', 4600);
+      else if (n === 'NotFoundError' || n === 'DevicesNotFoundError') say('未找到摄像头，可继续用按钮 / 键盘控制', 4200);
+      else say('手势模型加载失败（' + lastError.slice(0, 40) + '），已降级为按钮 / 键盘控制', 5000);
       disable(true);
       state = 'error';
+      if (el.preview) el.preview.classList.add('gesture-err');
     });
   }
 
@@ -187,8 +238,9 @@
     loop._running = true;
     requestAnimationFrame(tick);
   }
-  /* 分析手部关键点 → {ext平均伸展, extended伸指数, pinch捏合距, want意图}
-     抽取成纯函数，便于用合成关键点测试阈值。 */
+
+  /* 分析手部关键点 → {ext 平均伸展, extended 伸指数, pinch 捏合距, want 意图}
+     用「手掌尺寸」归一化，手离镜头远近不影响判定；带轻微滞回防止抖动。 */
   function analyze(lm) {
     var wrist = lm[0], thumb = lm[4];
     var palm = Math.max(0.02, Math.hypot(lm[9].x - wrist.x, lm[9].y - wrist.y));
@@ -196,53 +248,93 @@
     for (var ti = 0; ti < tips.length; ti++) {
       var d = Math.hypot(lm[tips[ti]].x - wrist.x, lm[tips[ti]].y - wrist.y) / palm;
       ext += d;
-      if (d > 1.55) extended++;
+      if (d > 1.45) extended++;
     }
     ext /= 4;
     var pinch = Math.hypot(thumb.x - lm[8].x, thumb.y - lm[8].y) / palm;
-    /* 优先级：握拳 > 捏合 > 张掌。
-       捏合时食指贴上拇指会拉低平均值，若不先判会被当成张掌；
-       握拳时拇指食指也靠近，但 extended 很低，先判握拳即可区分。 */
+    var hyst = (lastKind === 'open' || lastKind === 'fist') ? 0.09 : 0;
+    /* 优先级：握拳 > 捏合 > 张掌 */
     var want = 0, kind = '';
-    if (ext < 1.30 && extended <= 1) { want = -1; kind = 'fist'; }
-    else if (pinch < 0.40 && extended >= 2) { want = 2; kind = 'pinch'; }
-    else if (ext > 1.72 && extended >= 3) { want = 1; kind = 'open'; }
+    if (ext < 1.40 + hyst && extended <= 2) { want = -1; kind = 'fist'; }
+    else if (pinch < 0.46 && extended >= 2 && ext > 1.32) { want = 2; kind = 'pinch'; }
+    else if (ext > 1.58 - hyst && extended >= 2) { want = 1; kind = 'open'; }
+    lastKind = kind;
     return { ext: ext, extended: extended, pinch: pinch, want: want, kind: kind };
+  }
+
+  function isIntro() {
+    return !!(window.__TREE__ && window.__TREE__.isIntro && window.__TREE__.isIntro());
+  }
+
+  function commit(m, label) {
+    /* 开场动画期间主场景会拒绝切换：先记下意图，开场结束后自动兑现 */
+    if (isIntro()) { pendingMode = m; pendingLabel = label; return; }
+    if (window.PHOTOS && window.PHOTOS.isOpen && window.PHOTOS.isOpen()) return;
+    var cur = window.__TREE__ ? window.__TREE__.getMode() : '';
+    if (m === 'SCATTER' && cur !== 'SCATTER') { window.__TREE__.setMode('SCATTER'); say(label); }
+    else if (m === 'TREE' && cur !== 'TREE') { window.__TREE__.setMode('TREE'); say(label); }
   }
 
   function applyWant(want, kind, now) {
     if (want === 2) {
       if (now <= pinchCool) return;
       pinchCool = now + 2600;
-      window.__TREE__.replay();
+      if (window.__TREE__) window.__TREE__.replay();
       say('✧ 重播动画');
       return;
     }
     if (want === 0) { stableCount = 0; return; }
     if (want === stableMode) {
       if (++stableCount === 2) {
-        if (want === 1 && window.__TREE__.getMode() !== 'SCATTER') {
-          window.__TREE__.setMode('SCATTER'); say('张开手掌 · 星河散开');
-        } else if (want === -1 && window.__TREE__.getMode() !== 'TREE') {
-          window.__TREE__.setMode('TREE'); say('握拳 · 星辰聚合');
-        }
+        if (want === 1) commit('SCATTER', '张开手掌 · 星河散开');
+        else if (want === -1) commit('TREE', '握拳 · 星辰聚合');
       }
     } else { stableMode = want; stableCount = 1; }
   }
 
   function tick() {
+    /* 非 live 直接结束 rAF 链，避免重复开启时叠出两条链（同一时间戳会被 MediaPipe 拒绝） */
+    if (state !== 'live' || !landmarker || rebuilding) { loop._running = false; return; }
     requestAnimationFrame(tick);
-    if (state !== 'live' || !landmarker) { loop._running = false; return; }
-    if (el.video.readyState < 2) return;
+
+    if (pendingMode && !isIntro()) {
+      var m = pendingMode, lb = pendingLabel;
+      pendingMode = null;
+      commit(m, lb);
+    }
+
+    if (el.video.readyState < 2 || !el.video.videoWidth) return;
     var now = performance.now();
-    if (now - lastDetect < 55) return;
-    lastDetect = now;
+    if (now - lastDetect < 50) return;
     if (el.video.currentTime === lvt) return;
+    lastDetect = now;
     lvt = el.video.currentTime;
 
+    /* 时间戳必须严格单调递增，且用整数毫秒 */
+    var ts = Math.max(lastTs + 1, Math.round(now));
+    lastTs = ts;
+
     var res;
-    try { res = landmarker.detectForVideo(el.video, now); } catch (e) { return; }
-    if (!res || !res.landmarks || !res.landmarks.length) return;
+    try {
+      res = landmarker.detectForVideo(el.video, ts);
+      detectErrors = 0;
+    } catch (e) {
+      /* 以前这里静默 return，模型其实一直在报错 → 手势永远不生效 */
+      detectErrors++;
+      diag.errors++;
+      lastError = String((e && e.message) || e);
+      if (detectErrors === 1 || detectErrors === 3) console.warn('[gesture] detectForVideo failed', e);
+      if (detectErrors >= 3) rebuild();
+      return;
+    }
+    diag.frames++;
+    if (!res || !res.landmarks || !res.landmarks.length) {
+      if (state === 'live' && now - enableAt > 9000 && diag.frames < 3) {
+        say('摄像头画面未就绪，可关掉重开手势', 3600);
+      }
+      return;
+    }
+    diag.hands++;
 
     var lm = res.landmarks[0];
     previewLM = lm;
@@ -274,13 +366,28 @@
   GESTURE.enable = enable;
   GESTURE.disable = disable;
   GESTURE.getState = function () { return state; };
-  /* 调试：合成关键点验证识别判定（open / fist / pinch） */
+  GESTURE.diag = function () {
+    return {
+      state: state, camera: diag.camera,
+      videoReady: !!(el.video && el.video.readyState >= 2 && el.video.videoWidth),
+      videoW: el.video ? el.video.videoWidth : 0,
+      model: diag.model, delegation: delegation,
+      frames: diag.frames, hands: diag.hands, errors: diag.errors,
+      detectErrors: detectErrors, lastError: lastError,
+      loopRunning: !!loop._running, rebuilding: rebuilding,
+      pendingMode: pendingMode
+    };
+  };
+  /* 调试：合成关键点验证识别判定与场景切换 */
   GESTURE.analyze = analyze;
   GESTURE.feed = function (lm, times) {
     var r = analyze(lm);
     previewLM = lm; previewOpen = r.ext; previewKind = r.kind;
     lastSeen = performance.now();
-    for (var i = 0; i < (times || 2); i++) applyWant(r.want, r.kind, performance.now());
-    return r;
+    for (var i = 0; i < (times || 2); i++) applyWant(r.want, r.kind, performance.now() + i);
+    return {
+      ext: r.ext, extended: r.extended, pinch: r.pinch, kind: r.kind, want: r.want,
+      mode: window.__TREE__ ? window.__TREE__.getMode() : ''
+    };
   };
 })();

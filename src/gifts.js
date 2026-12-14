@@ -42,53 +42,37 @@
       Math.round(Math.min(255, c[2] * 255 * k)) + ',' + a + ')';
   }
 
-  /* 按椭圆弧长等距预生成 20 个角度：等角度会在环两端挤成一堆，
-     等弧长才能让屏幕上的礼物真正间距一致。 */
-  var RING_ANG = [];
-  (function () {
-    var STEPS = 1440, pts = [], total = 0;
-    for (var k = 0; k <= STEPS; k++) {
-      var a = k / STEPS * TAU;
-      var x = Math.cos(a), y = Math.sin(a) * 0.35;
-      if (k > 0) {
-        var dx = x - pts[k - 1].x, dy = y - pts[k - 1].y;
-        total += Math.sqrt(dx * dx + dy * dy);
-      }
-      pts.push({ a: a, x: x, y: y, s: total });
-    }
-    for (var i = 0; i < COUNT; i++) {
-      var target = (i + 0.5) / COUNT * total;
-      var lo = 0, hi = STEPS;
-      while (lo < hi) {
-        var mid = (lo + hi) >> 1;
-        if (pts[mid].s < target) lo = mid + 1; else hi = mid;
-      }
-      RING_ANG.push(pts[Math.min(lo, STEPS)].a);
-    }
-  })();
+  /* 稳定伪随机：窗口尺寸变化时礼物位置不跳动 */
+  function hashRand(seed) {
+    var x = Math.sin(seed * 127.1 + 311.7) * 43758.5453123;
+    return x - Math.floor(x);
+  }
 
-  /* ---------- 树根环绕布局（参照视频）：礼物紧密聚在树脚一圈 ----------
-     20 只礼物沿树底椭圆环按弧长等距铺开，前排（近观察者）更大更低、
-     后排更小更高，像视频里那样把礼物堆在圣诞树根部，但仍保持间距规律、
-     不互相盖住，保证每只都能点开。 */
+  /* ---------- 融入雪花的散布布局（参照抖音散开画面） ----------
+     20 只礼物不再只围树脚一圈，而是按「分层抖动网格」铺满可用画面：
+     隔行错峰 + 格内小抖动形成雪花般错落，越靠下越近越大形成前后景；
+     桌面右侧 / 手机顶部留给祝福文字，保证每只都看得清、点得开。 */
   function trackPoint(i) {
     var portrait = A.W / A.H < 0.86;
-    var ang = RING_ANG[i] + 0.18;
-    var ca = Math.cos(ang), sa = Math.sin(ang);
-    var front = (sa + 1) * 0.5;                 // 0=最远（后半），1=最近（前半）
-    /* 环收紧贴住树根：半径比之前小，礼物更聚拢 */
-    var rx = portrait ? 0.50 : 0.54;
-    var ry = portrait ? 0.26 : 0.20;
-    var cy = portrait ? 0.50 : 0.56;
-    var treeShift = window.APP ? window.APP.treeX : 0;   // 跟随树的水平位置
-    var persp = 0.70 + 0.30 * front;            // 后排横向收窄形成立体碗口
-    var ax = ca * rx * persp + (portrait ? 0 : treeShift * 0.030);
-    var ay = cy + sa * ry;
-    var d = portrait ? 30 - front * 12 : 27 - front * 9;
-    var s = (portrait ? 0.30 : 0.38) + front * (portrait ? 0.14 : 0.20);
+    var cols = portrait ? 4 : 5;
+    var rows = Math.ceil(COUNT / cols);
+    var col = i % cols, row = Math.floor(i / cols);
+    var shift = (row % 2) * 0.42;
+    var u = (col + 0.5 + shift) / (cols + 0.42);
+    var v = (row + 0.5) / rows;
+    var jx = (hashRand(i * 3 + 1) - 0.5) * 0.115;
+    var jy = (hashRand(i * 3 + 2) - 0.5) * 0.105;
+    /* ax / ay 是以画面中心为原点、半屏为单位的归一化屏幕偏移（ay 正方向向下） */
+    var x0 = portrait ? -0.82 : -0.86, x1 = portrait ? 0.82 : 0.22;
+    var y0 = portrait ? -0.26 : -0.52, y1 = portrait ? 0.86 : 0.86;
+    var ax = x0 + (x1 - x0) * u + jx;
+    var ay = y0 + (y1 - y0) * v + jy;
+    var front = v * 0.64 + hashRand(i * 7 + 5) * 0.36;
+    var d = (portrait ? 34 : 33) - front * 15;
+    var s = (portrait ? 0.27 : 0.31) + front * (portrait ? 0.18 : 0.25);
     return {
-      ax: A.clamp(ax, -0.86, 0.86),
-      ay: A.clamp(ay, 0.10, 0.88),
+      ax: A.clamp(ax, -0.90, 0.90),
+      ay: A.clamp(ay, -0.62, 0.90),
       d: d, s: s
     };
   }
@@ -437,9 +421,10 @@
     ctx.translate(sx, sy);
     ctx.scale(scale, scale);
 
-    /* 雪地蓝灰接触阴影 */
+    /* 雪地蓝灰接触阴影：悬浮在空中的礼物不画，只有靠近雪地的才有 */
+    var grounded = b.ay > 0.16;
     ctx.save();
-    ctx.globalAlpha = alpha * 0.34;
+    ctx.globalAlpha = alpha * (grounded ? 0.34 : 0.045);
     ctx.fillStyle = 'rgba(146,174,208,0.72)';
     ctx.beginPath(); ctx.ellipse(sw * 0.4, 2, hw * 1.12, bh * 0.22, 0, 0, TAU); ctx.fill();
     ctx.restore();
@@ -589,24 +574,7 @@
     }
   }
 
-  /* ---------------- 极淡雪地环轨：暗示 20 只礼物的 3D 环绕 ---------------- */
-  function drawTracks(ctx, t, alpha) {
-    if (alpha < 0.02) return;
-    var portrait = A.W / A.H < 0.86;
-    var cx = A.cx + (portrait ? 0 : (window.APP ? window.APP.treeX : 0) * 0.030 * A.W * 0.5);
-    var cy = A.oy + (portrait ? 0.50 : 0.56) * A.H * 0.5;
-    var rx = (portrait ? 0.50 : 0.54) * A.W * 0.5;
-    var ry = (portrait ? 0.26 : 0.20) * A.H * 0.5;
-    ctx.save();
-    ctx.setLineDash([2, 12]);
-    ctx.lineWidth = 1;
-    ctx.strokeStyle = 'rgba(168,196,228,' + (alpha * 0.11).toFixed(3) + ')';
-    ctx.beginPath(); ctx.ellipse(cx, cy, rx, ry, 0, 0, TAU); ctx.stroke();
-    ctx.strokeStyle = 'rgba(168,196,228,' + (alpha * 0.05).toFixed(3) + ')';
-    ctx.beginPath(); ctx.ellipse(cx, cy, rx * 0.72, ry * 0.72, 0, 0, TAU); ctx.stroke();
-    ctx.setLineDash([]);
-    ctx.restore();
-  }
+  /* 不再画椭圆环轨：礼物已改为融入雪花的散布，环线会把它拉回「一圈」的观感 */
 
   /* ---------------- 光屑绽放 ---------------- */
   function spawnBurst(b) {
@@ -696,21 +664,45 @@
     return null;
   }
 
+  /* 坐标计算抽成公共函数：绘制与雪花遮罩共用，避免两处位置不一致 */
+  function floatyPos(f, t) {
+    return {
+      x: A.cx + f.x * A.W * 0.47 + Math.sin(t * f.sp + f.ph) * 8,
+      y: A.oy * 0.92 + f.y * A.H * 0.42 + Math.cos(t * f.sp * 0.8 + f.ph) * 7
+    };
+  }
+  function collectSlides() {
+    var slides = [];
+    if (window.PHOTOS) {
+      for (var j = 1; j <= COUNT && slides.length < 4; j++) {
+        var rec = window.PHOTOS.get('g' + j);
+        if (rec && rec.url) slides.push(rec.url);
+      }
+    }
+    if (!slides.length) slides = [null, null, null];
+    return slides;
+  }
+  function photoCardPos(k, n, t) {
+    var ang = k / n * TAU + t * 0.07;
+    var w = Math.min(64, A.W * 0.14);
+    return {
+      x: A.cx + Math.cos(ang) * A.W * 0.13,
+      y: A.oy * 0.92 + Math.sin(ang) * A.H * 0.11,
+      w: w, h: w * 0.74
+    };
+  }
+
   function drawFloaties(ctx, t, prog) {
     var a = A.smooth(0.42, 0.96, prog);
     if (a <= 0.01) return;
-    var cxp = A.cx, cyp = A.oy * 0.92;
 
-    /* 悬浮小礼物：极坐标铺满星尘云，轻微漂浮 */
+    /* 悬浮小礼物：极坐标铺满星尘云，与六角雪花混排 */
     for (var i = 0; i < floaties.length; i++) {
-      var f = floaties[i];
-      var sx = cxp + f.x * A.W * 0.47 + Math.sin(t * f.sp + f.ph) * 8;
-      var sy = cyp + f.y * A.H * 0.42 + Math.cos(t * f.sp * 0.8 + f.ph) * 7;
-      var s = f.size * f.z;
+      var f = floaties[i], p = floatyPos(f, t), s = f.size * f.z;
       var tw = 0.52 + 0.40 * Math.sin(t * 2.2 + f.ph);
       ctx.save();
       ctx.globalAlpha = a * tw;
-      ctx.translate(sx, sy);
+      ctx.translate(p.x, p.y);
       ctx.rotate(Math.sin(t * 0.5 + f.ph) * 0.10);
       ctx.fillStyle = f.color;
       ctx.fillRect(-s, -s, s * 2, s * 2);
@@ -726,22 +718,12 @@
     ctx.globalAlpha = 1;
 
     /* 发光照片卡：取已放入礼物的照片，围绕星尘云中心缓缓转动 */
-    var slides = [];
-    if (window.PHOTOS) {
-      for (var j = 1; j <= COUNT && slides.length < 4; j++) {
-        var rec = window.PHOTOS.get('g' + j);
-        if (rec && rec.url) slides.push(rec.url);
-      }
-    }
-    if (!slides.length) slides = [null, null, null];
+    var slides = collectSlides();
     for (var k = 0; k < slides.length; k++) {
-      var ang = k / slides.length * TAU + t * 0.07;
-      var px = cxp + Math.cos(ang) * A.W * 0.13;
-      var py = cyp + Math.sin(ang) * A.H * 0.11;
-      var w = Math.min(64, A.W * 0.14), h = w * 0.74;
+      var q = photoCardPos(k, slides.length, t), w = q.w, h = q.h;
       ctx.save();
       ctx.globalAlpha = a * 0.94;
-      ctx.translate(px, py);
+      ctx.translate(q.x, q.y);
       ctx.rotate(Math.sin(t * 0.6 + k) * 0.05);
       var gg = ctx.createRadialGradient(0, 0, 0, 0, 0, w * 1.7);
       gg.addColorStop(0, 'rgba(226,240,255,0.70)');
@@ -770,6 +752,29 @@
     }
     ctx.globalAlpha = 1;
   }
+
+  /* 供 tree.js 的雪花遮罩使用：把画面里所有「图案」的屏幕占位交出去，
+     让六角雪花在这些位置淡出、在相接处柔和过渡。 */
+  GIFTS.maskRects = function (t, prog) {
+    var out = [], i, b;
+    for (i = 0; i < boxes.length; i++) {
+      b = boxes[i];
+      if (b.reveal < 0.35 || b.hw < 2) continue;
+      out.push({ x: b.sx, y: b.sy - b.bh * 0.5, rx: b.hw * 1.24, ry: b.bh * 1.18 });
+    }
+    if (A.smooth(0.42, 0.96, prog) > 0.01) {
+      for (i = 0; i < floaties.length; i++) {
+        var f = floaties[i], p = floatyPos(f, t), s = f.size * f.z;
+        out.push({ x: p.x, y: p.y - s * 0.8, rx: s * 1.6, ry: s * 1.7 });
+      }
+      var slides = collectSlides();
+      for (var k = 0; k < slides.length; k++) {
+        var q = photoCardPos(k, slides.length, t);
+        out.push({ x: q.x, y: q.y, rx: q.w * 0.72, ry: q.h * 0.86 });
+      }
+    }
+    return out;
+  };
 
   /* ---------------- 对外 ---------------- */
   GIFTS.setEnabled = function (v) { enabled = !!v; };
@@ -814,7 +819,6 @@
   GIFTS.layer = 'top';
   GIFTS.draw = function (ctx, t, dt) {
     update(dt, t);
-    drawTracks(ctx, t, A.smooth(0.55, 0.98, window.TREE.getProg()));
     for (var i = 0; i < boxes.length; i++) drawBox(ctx, boxes[i], t);
     drawFloaties(ctx, t, window.TREE.getProg());
     drawBurst(ctx, dt);

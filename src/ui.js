@@ -1,5 +1,5 @@
 /* ==========================================================================
-   ui.js — 场景编排 / 交互 / 定制面板 / 对外 API
+   ui.js — 场景编排 / 交互 / 定制面板 / 保存与分享 / 对外 API
    ========================================================================== */
 (function () {
   'use strict';
@@ -149,14 +149,35 @@
     el.treeBtn.onclick = function () { setMode('TREE'); };
     el.scatterBtn.onclick = function () { setMode('SCATTER'); };
 
-    /* ---- 设置保存（文字 / 样式 / 光影）；照片由 photos.js 存 IndexedDB ---- */
-    var SKEY = 'xmas-tree-settings-v1';
+    /* ====================================================================
+       保存：本机 localStorage（文字/样式）+ 照片 IndexedDB
+       跨设备：把文字与设置编码进分享链接；仓库 config.json 提供线上默认
+       注意：静态 Pages 没有后端，浏览器无法直接写 GitHub 仓库（把有写权限
+       的 token 放进前端等于公开泄露），因此用「仓库内置默认 + 分享链接」。
+       ==================================================================== */
+    var SKEY = 'xmas-tree-settings-v2';
+    var OLDKEY = 'xmas-tree-settings-v1';
+    var DEFAULT = {
+      to: '美丽的岁岁老师',
+      poem: '圣诞快乐！\n但愿这个冬天，暖意常在\n在无法预知的未来里\n我们平安就好。\n祝眉目舒展，顺遂无虞',
+      size: 44, color: '#b03a6b', bright: 100, snow: 100
+    };
+    var appliedSource = 'builtin';
+
     function readSettings() {
       try { return JSON.parse(localStorage.getItem(SKEY) || '{}') || {}; }
       catch (e) { return {}; }
     }
-    function writeSettings() {
-      var s = {
+    /* 迁移旧版本：旧默认值「亲爱的你」不要再盖掉新的默认称呼 */
+    function legacySettings() {
+      try {
+        var s = JSON.parse(localStorage.getItem(OLDKEY) || '{}') || {};
+        if (s.to === '亲爱的你') delete s.to;
+        return s;
+      } catch (e) { return {}; }
+    }
+    function collectSettings() {
+      return {
         to: $('v176-l1').value,
         poem: $('v176-poem').value,
         size: +$('v176-size').value,
@@ -164,10 +185,16 @@
         bright: +$('v176-bright').value,
         snow: +$('v176-ribbon').value
       };
+    }
+    function writeSettings() {
+      var s = collectSettings();
       try {
         localStorage.setItem(SKEY, JSON.stringify(s));
         var st = $('save-status');
-        if (st) { st.textContent = '✓ 已保存 ' + new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' }) + ' · 照片保存在本机'; st.classList.add('saved'); }
+        if (st) {
+          st.textContent = '✓ 已保存 ' + new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' }) + ' · 照片保存在本机';
+          st.classList.add('saved');
+        }
         return true;
       } catch (e) {
         var st2 = $('save-status');
@@ -176,8 +203,11 @@
       }
     }
     var saveTimer = 0;
-    function scheduleSave() { clearTimeout(saveTimer); saveTimer = setTimeout(writeSettings, 500); }
-    window.__SAVE__ = { save: writeSettings, get: readSettings };
+    function scheduleSave() {
+      appliedSource = 'user';
+      clearTimeout(saveTimer);
+      saveTimer = setTimeout(writeSettings, 500);
+    }
 
     function setPoem(text) {
       var box = document.querySelector('.blessing-poem');
@@ -197,6 +227,86 @@
       if (b != null) setPoem(b);
     };
 
+    /* 统一应用一组设置（来自本机 / 仓库 / 分享链接） */
+    function applySettings(s, persist) {
+      if (!s) return;
+      if (s.to != null) {
+        $('v176-l1').value = s.to;
+        var to = $('blessing-to'); if (to) to.textContent = s.to;
+      }
+      if (s.poem != null) {
+        $('v176-poem').value = Array.isArray(s.poem) ? s.poem.join('\n') : s.poem;
+        setPoem($('v176-poem').value);
+      }
+      if (s.size != null) { $('v176-size').value = s.size; if (window.__TREE__) window.__TREE__.setFontSize(+s.size); }
+      if (s.color != null) { $('v176-color').value = s.color; if (window.__TREE__) window.__TREE__.setTextColor(s.color); }
+      if (s.bright != null) { $('v176-bright').value = s.bright; T.setBrightness(+s.bright / 100); }
+      if (s.snow != null) { $('v176-ribbon').value = s.snow; window.STARS.setBands(+s.snow / 100); }
+      if (persist) writeSettings();
+    }
+
+    /* ---- 分享链接：UTF-8 → base64url，中文不乱码 ---- */
+    function pack(s) {
+      var bytes = new TextEncoder().encode(JSON.stringify(s));
+      var bin = '';
+      for (var i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+      return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    }
+    function unpack(code) {
+      var b64 = code.replace(/-/g, '+').replace(/_/g, '/');
+      while (b64.length % 4) b64 += '=';
+      var bin = atob(b64), bytes = new Uint8Array(bin.length);
+      for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      return JSON.parse(new TextDecoder().decode(bytes));
+    }
+    function hashSettings() {
+      var m = /^#s=([A-Za-z0-9_-]+)/.exec(location.hash || '');
+      if (!m) return null;
+      try { return unpack(m[1]); } catch (e) { return null; }
+    }
+    function toastMsg(msg, ms) {
+      if (window.PHOTOS && window.PHOTOS.toast) window.PHOTOS.toast(msg, ms);
+      else {
+        var n = $('toast');
+        if (n) { n.textContent = msg; n.classList.add('show'); setTimeout(function () { n.classList.remove('show'); }, ms || 3000); }
+      }
+    }
+    function legacyCopy(text) {
+      try {
+        var ta = document.createElement('textarea');
+        ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+        document.body.appendChild(ta); ta.select();
+        var ok = document.execCommand('copy');
+        document.body.removeChild(ta);
+        return ok;
+      } catch (e) { return false; }
+    }
+    function share() {
+      var code = pack(collectSettings());
+      var base = (location.href || '').replace(/#.*$/, '');
+      var url = base + '#s=' + code;
+      var ok = function () { toastMsg('分享链接已复制 · 发给别人或换设备打开即可还原祝福', 3800); };
+      var no = function () { toastMsg('链接已生成，请从下方状态栏或地址栏复制', 4200); };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(url).then(ok).catch(function () { legacyCopy(url) ? ok() : no(); });
+      } else { legacyCopy(url) ? ok() : no(); }
+      var st = $('save-status');
+      if (st) { st.textContent = '分享链接已生成（文字与设置随链接走，照片不含在内）'; st.classList.add('saved'); }
+      return url;
+    }
+
+    window.__SAVE__ = {
+      save: writeSettings,
+      get: readSettings,
+      collect: collectSettings,
+      apply: applySettings,
+      share: share,
+      pack: pack,
+      unpack: unpack,
+      defaults: DEFAULT,
+      source: function () { return appliedSource; }
+    };
+
     $('v176-l1').oninput = function () {
       var to = $('blessing-to'); if (to) to.textContent = this.value;
       scheduleSave();
@@ -212,27 +322,42 @@
     var saveBtn = $('btn-save');
     if (saveBtn) saveBtn.onclick = function () {
       var ok = writeSettings();
-      if (window.PHOTOS && window.PHOTOS.toast) {
-        var n = window.PHOTOS.count();
-        window.PHOTOS.toast(ok ? ('已保存 · 祝福文字与设置 + ' + n + ' 张照片') : '本地存储不可用');
-      }
+      toastMsg(ok ? ('已保存 · 祝福文字与设置 + ' + (window.PHOTOS ? window.PHOTOS.count() : 0) + ' 张照片') : '本地存储不可用');
     };
+    var shareBtn = $('btn-share');
+    if (shareBtn) shareBtn.onclick = share;
 
-    /* 恢复已保存设置 */
+    /* 恢复优先级：分享链接 > 本机保存 > 线上仓库 config.json > 内置默认 */
+    var hs = hashSettings();
     var sv = readSettings();
-    if (sv.to != null) { $('v176-l1').value = sv.to; var to = $('blessing-to'); if (to) to.textContent = sv.to; }
-    if (sv.poem != null) { $('v176-poem').value = sv.poem; setPoem(sv.poem); }
-    if (sv.size != null) { $('v176-size').value = sv.size; window.__TREE__.setFontSize(sv.size); }
-    if (sv.color != null) { $('v176-color').value = sv.color; window.__TREE__.setTextColor(sv.color); }
-    if (sv.bright != null) { $('v176-bright').value = sv.bright; T.setBrightness(sv.bright / 100); }
-    if (sv.snow != null) { $('v176-ribbon').value = sv.snow; window.STARS.setBands(sv.snow / 100); }
+    if (!Object.keys(sv).length) sv = legacySettings();
+    if (hs) {
+      applySettings(hs, true);
+      appliedSource = 'hash';
+      /* 用掉一次即清掉 hash，避免之后改了文字又被链接里的旧值覆盖 */
+      try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { }
+    } else if (Object.keys(sv).length) {
+      applySettings(sv, false);
+      appliedSource = 'local';
+    } else {
+      /* 仓库里的默认文字：改 config.json 重新发布即可，不必重新构建页面 */
+      if (window.fetch) {
+        fetch('./config.json', { cache: 'no-store' })
+          .then(function (r) { return r.ok ? r.json() : null; })
+          .then(function (cfg) {
+            if (!cfg || appliedSource !== 'builtin') return;
+            appliedSource = 'config';
+            applySettings(cfg, false);
+          }).catch(function () { });
+      }
+    }
 
     document.body.classList.add('ready');
   }
 
   /* ---------- 对外 API（保持与原版兼容，手势模块直接复用） ---------- */
   window.__TREE__ = {
-    version: 'v26-snow',
+    version: 'v27-share',
     replay: function () { T.replay(); },
     setFontSize: function (v) {
       var s = document.querySelector('.blessing-script');
@@ -248,6 +373,7 @@
     setRibbon: function (v) { window.STARS.setBands(v); },
     setMode: function (m) { setMode(m); },
     getMode: function () { return T.getMode(); },
+    isIntro: function () { return T.isIntro(); },
     fullscreen: function () { $('v176-fs').click(); }
   };
 

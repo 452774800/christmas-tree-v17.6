@@ -41,22 +41,19 @@ body {
   pointer-events: none;
 }
 body.ready .code-card { opacity: 0.92; transform: none; }
-body.scattered .code-card { opacity: 0.18; }
-/* 散开后背景变深蓝星云：文字转亮色保证可读（呼应参考视频的白色 UI） */
+/* 散开态仍是雪白背景：沿用深色文字，只用白色柔光把字从雪花里托出来。
+   v25 深蓝星云时期的亮金色文字在雪地上几乎看不清，v27 已回退；
+   这里不改 color，用户自定义的颜色在散开态依然生效。 */
+body.scattered .code-card { opacity: 0.42; }
 body.scattered .blessing-script,
 body.scattered .blessing-to,
 body.scattered .blessing-poem,
 body.scattered .blessing-count,
 body.scattered .blessing-count b {
-  color: rgba(255, 240, 220, 0.94) !important;
-  text-shadow: 0 2px 16px rgba(0, 0, 0, 0.65);
+  text-shadow: 0 1px 8px rgba(255, 255, 255, 0.96), 0 0 3px rgba(255, 255, 255, 0.9);
 }
-body.scattered .blessing-rule {
-  background: linear-gradient(90deg, rgba(255, 224, 192, 0.55), rgba(255, 224, 192, 0)) !important;
-}
-body.scattered .blessing-rule i { color: #FFE7C9 !important; }
 body.scattered .gift-hint,
-body.scattered .v176-pill { color: rgba(255, 240, 220, 0.92) !important; }
+body.scattered .v176-pill { text-shadow: 0 1px 6px rgba(255, 255, 255, 0.92); }
 .code-head {
   display: flex; align-items: center; gap: 7px;
   padding-bottom: 8px; margin-bottom: 8px;
@@ -436,7 +433,13 @@ body.introing .toast { opacity: 0 !important; pointer-events: none !important; }
 .toast.show, #gesture-toast.show { opacity: 1; transform: translate(-50%, 0); }
 
 /* ---------------- 手势 ---------------- */
-#gesture-video { display: none; }
+/* 不能 display:none：隐藏的 video 在部分浏览器会停止解码，MediaPipe 拿不到帧。
+   用 2px 近透明元素保持在渲染树里，保证持续出帧。 */
+#gesture-video {
+  position: fixed; left: 0; top: 0;
+  width: 2px; height: 2px;
+  opacity: 0.01; pointer-events: none; z-index: -1;
+}
 #gesture-preview {
   position: fixed; right: 20px; bottom: 74px; z-index: 6;
   width: 132px; height: 99px; border-radius: 12px; overflow: hidden;
@@ -486,3 +489,18 @@ body.introing .toast { opacity: 0 !important; pointer-events: none !important; }
   .blessing-poem { display: none; }
   .v176-mode { bottom: 10px; }
 }
+
+/* ---------------- 分享链接说明 ---------------- */
+.share-note {
+  margin: 8px 0 2px;
+  font-size: 9.5px; line-height: 1.65; letter-spacing: .03em;
+  color: #8A8298;
+}
+.v176-actions .v176-btn { flex: 1; }
+.v176-btn.save {
+  background: rgba(224, 101, 155, .14);
+  border-color: rgba(200, 118, 162, .55);
+  color: #B03A6B;
+}
+#gesture-preview.gesture-live { border-color: rgba(110, 190, 150, .75); }
+#gesture-preview.gesture-err { border-color: rgba(214, 92, 110, .80); }

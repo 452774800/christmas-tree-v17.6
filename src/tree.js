@@ -72,6 +72,14 @@
   var N = 0, data = null, STRIDE = 17;
   var gl = null, progGL = null, u = {}, box = null;
 
+  /* 散开雪花的屏幕避让遮罩（低分辨率即可，边缘羽化靠 canvas blur + 线性采样） */
+  var MASK_DIV = 3;
+  var maskCv = document.createElement('canvas');
+  var maskCtx = maskCv.getContext('2d', { willReadFrequently: true });
+  var maskTex = null, maskTick = 0, maskOK = false;
+  var MASK_SELECTORS = '.blessing, .code-card, .gift-hint, .v176-bar, .v176-mode, ' +
+    '.v176-panel.open, .intro-skip.show, .photo-view.open, .mg.open';
+
   /* 亮底专用：饱和玫粉为主 + 少量白高光，白底上依然清晰 */
   var PAL = [
     '#D95296',  // 0 深玫粉（内层/阴影）
@@ -317,6 +325,9 @@
     'varying float vA;',
     'varying float vE;',
     'varying float vRot;',
+    'uniform sampler2D uMaskTex;',
+    'uniform vec2 uRes;',
+    'uniform float uMaskOn;',
     'void main(){',
     '  vec2 q = gl_PointCoord - 0.5;',
     '  float sn = sin(vRot), cs = cos(vRot);',
@@ -334,6 +345,12 @@
     '  float shape = mix(roundA, flake, clamp(vE * 1.35, 0.0, 1.0));',
     '  vec3 col = min(vec3(1.0), vC * (0.96 + 0.16 * hub));',
     '  float alpha = shape * vA;',
+    /* 文字 / 图案 / 礼物区域不着雪：遮罩白=保留、黑=排除，羽化边缘实现相接处淡化 */
+    '  if (uMaskOn > 0.001) {',
+    '    vec2 muv = vec2(gl_FragCoord.x / uRes.x, 1.0 - gl_FragCoord.y / uRes.y);',
+    '    float keep = texture2D(uMaskTex, clamp(muv, 0.0, 1.0)).r;',
+    '    alpha *= mix(1.0, keep, uMaskOn);',
+    '  }',
     '  gl_FragColor = vec4(col * alpha, alpha);',
     '}'
   ].join('\n');
@@ -350,7 +367,8 @@
 
   var ATTR = ['aP0', 'aT', 'aC', 'aB', 'aS', 'aA', 'aPh', 'aD', 'aF', 'aH'];
   var UNIF = ['uProg', 'uSpan', 'uTime', 'uBright', 'uReveal', 'uFocal', 'uCamZ',
-    'uYaw', 'uPitch', 'uPR', 'uLtOff', 'uAlphaMul', 'uCenter', 'uWH', 'uTreeX', 'uIntroT'];
+    'uYaw', 'uPitch', 'uPR', 'uLtOff', 'uAlphaMul', 'uCenter', 'uWH', 'uTreeX', 'uIntroT',
+    'uMaskTex', 'uRes', 'uMaskOn'];
 
   function initGL() {
     gl = A.gl;
@@ -382,10 +400,92 @@
     /* 亮底：预乘 alpha 混合（片元已输出 col*alpha, alpha） */
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     gl.clearColor(0, 0, 0, 0);
+
+    /* 遮罩纹理：默认 1×1 纯白（不排除任何雪花） */
+    maskTex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, maskTex);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE,
+      new Uint8Array([255, 255, 255, 255]));
   }
 
   build();
   initGL();
+
+  /* ======================================================================
+     二·一、雪花避让遮罩：文字 / 图案 / 礼物处不着雪，相接处柔和淡化
+     ====================================================================== */
+  function resizeMask() {
+    var w = Math.max(8, Math.round(A.W / MASK_DIV));
+    var h = Math.max(8, Math.round(A.H / MASK_DIV));
+    if (maskCv.width !== w || maskCv.height !== h) { maskCv.width = w; maskCv.height = h; }
+  }
+
+  function paintMask(t, prog) {
+    if (!maskCtx || !A.W || !A.H) return;
+    resizeMask();
+    var w = maskCv.width, h = maskCv.height;
+    var kx = w / A.W, ky = h / A.H;
+    maskCtx.setTransform(1, 0, 0, 1, 0, 0);
+    maskCtx.globalAlpha = 1;
+    maskCtx.fillStyle = '#ffffff';
+    maskCtx.fillRect(0, 0, w, h);
+
+    var blurable = (typeof maskCtx.filter === 'string');
+    if (blurable) maskCtx.filter = 'blur(' + Math.max(2.4, w * 0.011).toFixed(2) + 'px)';
+    maskCtx.fillStyle = '#000000';
+
+    function rect(cx, cy, rx, ry) {
+      var X = cx * kx, Y = cy * ky, RX = Math.max(2, rx * kx), RY = Math.max(2, ry * ky);
+      maskCtx.fillRect(X - RX, Y - RY, RX * 2, RY * 2);
+    }
+    function ell(cx, cy, rx, ry) {
+      var X = cx * kx, Y = cy * ky, RX = Math.max(2, rx * kx), RY = Math.max(2, ry * ky);
+      maskCtx.beginPath();
+      if (maskCtx.ellipse) maskCtx.ellipse(X, Y, RX, RY, 0, 0, TAU);
+      else {
+        maskCtx.save();
+        maskCtx.translate(X, Y);
+        maskCtx.scale(RX / Math.max(1, RY), 1);
+        maskCtx.arc(0, 0, RY, 0, TAU);
+        maskCtx.restore();
+      }
+      maskCtx.fill();
+    }
+
+    /* DOM 上的文字块 / 图案块：矩形略放大，边缘由 blur 羽化 */
+    var nodes = document.querySelectorAll(MASK_SELECTORS);
+    for (var i = 0; i < nodes.length; i++) {
+      var r = nodes[i].getBoundingClientRect();
+      if (r.width < 2 || r.height < 2) continue;
+      var st = window.getComputedStyle(nodes[i]);
+      if (st.display === 'none' || st.visibility === 'hidden' || parseFloat(st.opacity || '1') < 0.05) continue;
+      rect(r.left + r.width / 2, r.top + r.height / 2, r.width / 2 + 16, r.height / 2 + 12);
+    }
+
+    /* 20 只礼物 + 悬浮小礼物 + 发光照片卡 */
+    if (window.GIFTS && window.GIFTS.maskRects) {
+      var rs = window.GIFTS.maskRects(t, prog);
+      for (var j = 0; j < rs.length; j++) ell(rs[j].x, rs[j].y, rs[j].rx, rs[j].ry);
+    }
+
+    if (blurable) maskCtx.filter = 'none';
+    maskOK = true;
+  }
+
+  function uploadMask() {
+    if (!gl || !maskTex) return;
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, maskTex);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, maskCv);
+  }
+
+  A.onResize(function () { resizeMask(); maskOK = false; });
+  resizeMask();
 
   /* ======================================================================
      二·五、实体枝簇烘焙（v22）
@@ -601,6 +701,19 @@
     gl.uniform1f(u.uIntroT, introT);
     gl.uniform1f(u.uLtOff, 0);
     gl.uniform1f(u.uAlphaMul, 1);
+
+    /* 只在散开态启用避让：树态粒子在树上，完全不受影响（零开销） */
+    var maskOn = A.smooth(0.25, 0.90, prog);
+    if (maskOn > 0.001 && maskTex) {
+      if ((maskTick++ % 2) === 0) { paintMask(t, prog); uploadMask(); }
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, maskTex);
+      gl.uniform1i(u.uMaskTex, 0);
+      gl.uniform2f(u.uRes, A.glCv.width, A.glCv.height);
+      gl.uniform1f(u.uMaskOn, maskOn);
+    } else {
+      gl.uniform1f(u.uMaskOn, 0);
+    }
     gl.drawArrays(gl.POINTS, 0, N);
 
     if (prog > 0.015 && prog < 0.992) {
@@ -822,4 +935,17 @@
   };
 
   TREE.drawnGetter = function () { return drawn; };
+
+  /* 遮罩诊断：便于自动化验证「文字/图案区域无雪花、相接处渐变」 */
+  TREE.maskInfo = function () {
+    return { ready: maskOK, w: maskCv.width, h: maskCv.height, on: A.smooth(0.25, 0.90, prog) };
+  };
+  TREE.maskAt = function (x, y) {
+    if (!maskOK || !maskCtx || !A.W || !A.H) return 1;
+    var w = maskCv.width, h = maskCv.height;
+    var px = Math.round(A.clamp(x / A.W, 0, 1) * (w - 1));
+    var py = Math.round(A.clamp(y / A.H, 0, 1) * (h - 1));
+    return maskCtx.getImageData(px, py, 1, 1).data[0] / 255;
+  };
+  TREE.maskCanvas = function () { return maskCv; };
 })();
