@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-CN" data-build="christmas-tree-v17.6-pink-fusion">
+<html lang="zh-CN" data-build="christmas-tree-v17.6-aurora-gesture">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
@@ -199,11 +199,48 @@ body::after {
   .v176-btn { font-size: 10px; padding: 5px 9px; }
   .v176-panel { left: 12px; top: 52px; width: min(220px, 78vw); padding: 11px; }
 }
+
+/* ===== 流光溢彩背景 ===== */
+#aurora {
+  position: fixed; inset: 0; width: 100%; height: 100%;
+  z-index: 3; pointer-events: none; mix-blend-mode: screen; opacity: .85;
+}
+/* ===== 手势操控 ===== */
+#gesture-video { display: none; }
+#gesture-preview {
+  position: fixed; right: 18px; bottom: 18px; z-index: 6;
+  width: 136px; height: 102px; border-radius: 12px; overflow: hidden;
+  border: 1px solid rgba(255,182,217,.28); background: rgba(10,4,14,.72);
+  box-shadow: 0 10px 34px rgba(0,0,0,.55);
+  opacity: 0; transform: translateY(10px); pointer-events: none;
+  transition: opacity .4s ease, transform .4s ease;
+}
+#gesture-preview.show { opacity: .9; transform: none; }
+#gesture-preview canvas { width: 100%; height: 100%; display: block; transform: scaleX(-1); }
+#gesture-toast {
+  position: fixed; left: 50%; bottom: 8vh; z-index: 7;
+  transform: translate(-50%, 10px); padding: 8px 16px;
+  border: 1px solid rgba(255,182,217,.25); border-radius: 999px;
+  background: rgba(24,10,24,.82); backdrop-filter: blur(10px);
+  color: rgba(255,228,240,.92); font-size: 11px; letter-spacing: .08em;
+  pointer-events: none; opacity: 0; transition: opacity .4s ease, transform .4s ease;
+  white-space: nowrap; max-width: 90vw; overflow: hidden; text-overflow: ellipsis;
+}
+#gesture-toast.show { opacity: 1; transform: translate(-50%, 0); }
+.v176-btn.gesture-on { background: rgba(255,143,197,.2); color: #fff0f8; border-color: rgba(255,143,197,.6); opacity: 1; }
+@media (max-width: 700px) {
+  #gesture-preview { width: 96px; height: 72px; right: 12px; bottom: 12px; }
+  #gesture-toast { bottom: 14vh; font-size: 10px; }
+}
 </style>
   
 </head>
 <body>
   <div id="stage" aria-hidden="true"></div>
+  <canvas id="aurora" aria-hidden="true"></canvas>
+  <video id="gesture-video" playsinline muted autoplay></video>
+  <div id="gesture-preview" aria-hidden="true"><canvas id="gesture-cam" width="320" height="240"></canvas></div>
+  <div id="gesture-toast" role="status"></div>
 
   <div class="blessing" id="blessing">
     <div class="blessing-line-main">圣诞节快乐</div>
@@ -4251,6 +4288,7 @@ void main() {
   <button class="v176-btn" id="v176-toggle" type="button">⚙ 定制</button>
   <button class="v176-btn" id="v176-fs" type="button">⛶ 全屏</button>
   <button class="v176-btn" id="v176-replay" type="button">↻ 重播</button>
+  <button class="v176-btn" id="v176-gesture" type="button">✋ 手势</button>
 </div>
 <div class="v176-panel" id="v176-panel">
   <div class="v176-title">场景定制 · v17.6</div>
@@ -4268,6 +4306,10 @@ void main() {
     <button class="v176-btn active" id="v176-tree" type="button">聚合 (Space)</button>
     <button class="v176-btn" id="v176-scatter" type="button">散开 (Z)</button>
   </div>
+  <div class="v176-sub">流光溢彩背景</div>
+  <div class="v176-row"><span>流光强度</span><input type="range" id="v176-aurora" min="0" max="160" value="100" /></div>
+  <div class="v176-sub">手势操控</div>
+  <div class="v176-hint" style="margin-top:2px;">点右上「✋ 手势」开启摄像头<br />张掌散开 · 握拳聚合 · 捏合重播<br />移动手掌可转动视角；再点一次关闭</div>
   <div class="v176-hint">SPACE 聚合 · Z 散开 · X 重播<br />H 隐藏界面 · 双击画面也可重播</div>
 </div>
 
@@ -4296,6 +4338,7 @@ void main() {
   $('v176-color').oninput = function () { T.setTextColor(this.value); };
   $('v176-bright').oninput = function () { T.setBrightness(this.value / 100); };
   $('v176-ribbon').oninput = function () { T.setRibbon(this.value / 100); };
+  $('v176-aurora').oninput = function () { if (window.__AURORA__) window.__AURORA__.setStrength(this.value / 100); };
 
   document.addEventListener('keydown', function (e) {
     if (e.target && /INPUT|TEXTAREA/.test(e.target.tagName)) return;
@@ -4308,6 +4351,246 @@ void main() {
   document.addEventListener('dblclick', function (e) {
     if (!e.target.closest || !e.target.closest('.v176-bar, .v176-panel')) T.replay();
   });
+})();
+</script>
+<script>
+
+/* ===== 流光溢彩背景：Canvas2D 流动光带 + 光晕 + 星点 ===== */
+(function () {
+  var c = document.getElementById('aurora');
+  if (!c) return;
+  var x = c.getContext('2d');
+  var W = 0, H = 0, t0 = performance.now(), strength = 1;
+  var PAL = ['#a8f0ff', '#c9b0ff', '#ffb3dd', '#ffe0b0', '#ffffff'];
+  var rnd = function (a, b) { return a + Math.random() * (b - a); };
+  var stars = [], bands = [], glows = [], dust = [], i;
+  for (i = 0; i < 440; i++) stars.push({
+    x: Math.random(), y: Math.random(), r: rnd(.6, 2.4), a: rnd(.30, 1.0),
+    sp: rnd(.45, 2.6), ph: rnd(0, 6.283), col: PAL[Math.floor(Math.random() * PAL.length)],
+    big: Math.random() < .075
+  });
+  for (i = 0; i < 6; i++) bands.push({
+    y: rnd(.06, .94), amp: rnd(.025, .10), freq: rnd(1.0, 2.3),
+    sp: rnd(.05, .16) * (Math.random() < .5 ? -1 : 1), ph: rnd(0, 6.283),
+    w: rnd(7, 22), a: rnd(.07, .15),
+    col: i % 3 === 0 ? ['#43d9ff', '#9d8bff', '#ff8ecb'] :
+         (i % 3 === 1 ? ['#8f6bff', '#ffa8d8', '#ffdca8'] : ['#ff8ec2', '#c98bff', '#6fe0ff'])
+  });
+  for (i = 0; i < 6; i++) glows.push({
+    x: Math.random(), y: Math.random(), r: rnd(.18, .42),
+    sp: rnd(.010, .030), ph: rnd(0, 6.283), a: rnd(.15, .28),
+    col: ['#3fbfff', '#8f5cff', '#ff5fa8', '#ffb36b', '#5ce0d8', '#c98bff'][i]
+  });
+  for (i = 0; i < 90; i++) dust.push({
+    x: Math.random(), y: Math.random(), s: rnd(1.2, 4.2),
+    vy: rnd(.008, .028), vx: rnd(-.006, .006), ph: rnd(0, 6.283),
+    col: ['#8fe8ff', '#ffc0e0', '#ffd9a0', '#c6b0ff'][Math.floor(Math.random() * 4)]
+  });
+  function resize() {
+    W = c.width = Math.round(Math.min(1600, window.innerWidth));
+    H = c.height = Math.round(Math.min(1000, window.innerHeight));
+    c.style.width = window.innerWidth + 'px';
+    c.style.height = window.innerHeight + 'px';
+  }
+  window.addEventListener('resize', resize); resize();
+  function glow(gx, gy, gr, col, al) {
+    var g = x.createRadialGradient(gx, gy, 0, gx, gy, gr);
+    g.addColorStop(0, col); g.addColorStop(.28, col); g.addColorStop(1, 'rgba(0,0,0,0)');
+    x.globalAlpha = al * strength; x.fillStyle = g;
+    x.fillRect(gx - gr, gy - gr, gr * 2, gr * 2);
+  }
+  function bandPath(bb, t) {
+    var y0 = bb.y * H + Math.sin(t * bb.sp * 2 + bb.ph) * H * .035;
+    x.beginPath(); x.moveTo(-40, y0);
+    for (var px = 0; px <= W + 40; px += 22) {
+      var u = px / W;
+      var y = y0 + Math.sin(u * bb.freq * 6.283 + t * bb.sp * 6.283 + bb.ph) * bb.amp * H
+              + Math.sin(u * 11 + t * .55 + bb.ph) * bb.amp * H * .16;
+      x.lineTo(px, y);
+    }
+  }
+  function band(bb, t) {
+    var grad = x.createLinearGradient(0, 0, W, 0);
+    grad.addColorStop(0, bb.col[0]); grad.addColorStop(.5, bb.col[1]); grad.addColorStop(1, bb.col[2]);
+    x.strokeStyle = grad;
+    x.lineWidth = bb.w * (H / 800); x.globalAlpha = bb.a * strength;
+    x.shadowBlur = 28; x.shadowColor = bb.col[1];
+    bandPath(bb, t); x.stroke();
+    x.shadowBlur = 0;
+    x.lineWidth = 1.15; x.globalAlpha = bb.a * 3.4 * strength;
+    bandPath(bb, t); x.stroke();
+  }
+  function star(st, t) {
+    var a = st.a * (.45 + .55 * Math.pow(Math.max(0, Math.sin(t * st.sp + st.ph)), 2)) * strength;
+    if (a < .02) return;
+    var px = st.x * W, py = st.y * H;
+    x.globalAlpha = a; x.fillStyle = st.col;
+    x.beginPath(); x.arc(px, py, st.r, 0, 6.283); x.fill();
+    if (st.big) {
+      x.globalAlpha = a * .55; x.lineWidth = .8; x.strokeStyle = st.col;
+      x.beginPath();
+      x.moveTo(px - st.r * 5, py); x.lineTo(px + st.r * 5, py);
+      x.moveTo(px, py - st.r * 5); x.lineTo(px, py + st.r * 5);
+      x.stroke();
+      glow(px, py, st.r * 7, st.col, a * .22);
+    }
+  }
+  function dustDraw(d, t) {
+    var yy = (d.y - t * d.vy + 2) % 1, xx = (d.x + Math.sin(t * .4 + d.ph) * .02 + d.vx * t * 20 + 2) % 1;
+    var a = (.25 + .55 * Math.pow(Math.max(0, Math.sin(t * 1.3 + d.ph)), 2)) * strength;
+    x.globalAlpha = a; x.fillStyle = d.col;
+    x.save(); x.translate(xx * W, yy * H); x.rotate(t * .35 + d.ph);
+    x.fillRect(-d.s / 2, -d.s / 6, d.s, d.s / 3); x.restore();
+  }
+  function meteor(m, t) {
+    var cyc = (t * .055 + m * .5) % 1;
+    if (cyc > .20) return;
+    var u = cyc / .20;
+    var px = (m ? .12 : .78) * W + u * W * .30;
+    var py = (.18 + m * .22) * H + u * H * .26;
+    var g = x.createLinearGradient(px - 150, py - 80, px, py);
+    g.addColorStop(0, 'rgba(120,220,255,0)'); g.addColorStop(1, m ? '#ffb7dd' : '#b6f0ff');
+    x.globalAlpha = .6 * strength * Math.sin(u * Math.PI);
+    x.strokeStyle = g; x.lineWidth = 2;
+    x.beginPath(); x.moveTo(px - 150, py - 80); x.lineTo(px, py); x.stroke();
+  }
+  function frame(now) {
+    var t = (now - t0) / 1000;
+    x.clearRect(0, 0, W, H);
+    x.globalCompositeOperation = 'lighter';
+    var bg = x.createRadialGradient(W * .5, H * .46, 0, W * .5, H * .46, W * .72);
+    bg.addColorStop(0, '#24133f'); bg.addColorStop(.55, '#140a2b'); bg.addColorStop(1, 'rgba(0,0,0,0)');
+    x.globalAlpha = .5 * strength; x.fillStyle = bg; x.fillRect(0, 0, W, H);
+    for (var i = 0; i < glows.length; i++) {
+      var g = glows[i];
+      glow((g.x + Math.sin(t * g.sp * 6.283 + g.ph) * .15) * W,
+           (g.y + Math.cos(t * g.sp * 4.3 + g.ph) * .13) * H,
+           g.r * W, g.col, g.a);
+    }
+    for (i = 0; i < bands.length; i++) band(bands[i], t);
+    for (i = 0; i < dust.length; i++) dustDraw(dust[i], t);
+    for (i = 0; i < stars.length; i++) star(stars[i], t);
+    meteor(0, t); meteor(1, t);
+    x.globalAlpha = 1; x.globalCompositeOperation = 'source-over';
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+  window.__AURORA__ = {
+    setStrength: function (v) { strength = Math.max(0, Math.min(1.6, +v || 0)); },
+    getStrength: function () { return strength; }
+  };
+})();
+
+/* ===== MediaPipe 手势操控 ===== */
+(function () {
+  var T = window.__TREE__;
+  var btn = document.getElementById('v176-gesture');
+  var toast = document.getElementById('gesture-toast');
+  var preview = document.getElementById('gesture-preview');
+  var cam = document.getElementById('gesture-cam');
+  var video = document.getElementById('gesture-video');
+  if (!T || !btn || !video) return;
+  var state = 'off', stream = null, landmarker = null, last = 0, lvt = -1;
+  var pinchCool = 0, toastTimer = 0, previewOn = false;
+  function say(msg, ms) {
+    if (!toast) return;
+    toast.textContent = msg; toast.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { toast.classList.remove('show'); }, ms || 2600);
+  }
+  function setModeUI(m) {
+    var a = document.getElementById('v176-tree'), b = document.getElementById('v176-scatter');
+    if (a) a.classList.toggle('active', m === 'TREE');
+    if (b) b.classList.toggle('active', m === 'SCATTER');
+  }
+  function drawPreview() {
+    var g = cam.getContext('2d');
+    (function loop() {
+      if (!previewOn) return;
+      if (video.readyState >= 2) g.drawImage(video, 0, 0, cam.width, cam.height);
+      requestAnimationFrame(loop);
+    })();
+  }
+  function disable(quiet) {
+    state = 'off'; previewOn = false;
+    preview.classList.remove('show'); btn.classList.remove('gesture-on');
+    if (stream) { stream.getTracks().forEach(function (t) { try { t.stop(); } catch (e) {} }); stream = null; }
+    try { video.srcObject = null; } catch (e) {}
+    if (!quiet) say('手势控制已关闭');
+  }
+  async function enable() {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      say('当前环境不支持摄像头（需 HTTPS 或 localhost）', 4000); return;
+    }
+    state = 'loading'; say('正在启动摄像头与手势模型…', 6000);
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 30 } },
+        audio: false
+      });
+      video.srcObject = stream;
+      await video.play().catch(function () {});
+      previewOn = true; preview.classList.add('show'); drawPreview();
+      var mod = await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.3/+esm');
+      var fileset = await mod.FilesetResolver.forVisionTasks(
+        'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.3/wasm');
+      var opts = function (d) {
+        return {
+          baseOptions: {
+            modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task',
+            delegate: d
+          },
+          runningMode: 'VIDEO', numHands: 1
+        };
+      };
+      try { landmarker = await mod.HandLandmarker.createFromOptions(fileset, opts('GPU')); }
+      catch (e) { landmarker = await mod.HandLandmarker.createFromOptions(fileset, opts('CPU')); }
+      if (state !== 'loading') return;
+      state = 'live'; btn.classList.add('gesture-on');
+      say('手势已开启：张掌散开 · 握拳聚合 · 捏合重播', 4200);
+      loop();
+    } catch (e) {
+      console.warn('[gesture] init failed', e);
+      var n = (e && e.name) || '';
+      if (n === 'NotAllowedError' || n === 'SecurityError') say('摄像头权限被拒绝，可在地址栏图标里允许', 4500);
+      else if (n === 'NotFoundError' || n === 'DevicesNotFoundError') say('未找到摄像头，可继续用按钮/键盘控制', 4000);
+      else say('手势模型加载失败，已自动降级为按钮/键盘控制', 4500);
+      disable(true);
+      state = 'error';
+    }
+  }
+  function dispatchHand(nx, ny) {
+    var E = typeof PointerEvent !== 'undefined' ? PointerEvent : MouseEvent;
+    try { window.dispatchEvent(new E('pointermove', { clientX: nx * window.innerWidth, clientY: ny * window.innerHeight, bubbles: true })); }
+    catch (e) {}
+  }
+  function loop() {
+    requestAnimationFrame(loop);
+    if (state !== 'live' || !landmarker || video.readyState < 2 || video.currentTime === lvt) return;
+    var now = performance.now();
+    if (now - last < 45) return;
+    last = now; lvt = video.currentTime;
+    var r;
+    try { r = landmarker.detectForVideo(video, now); } catch (e) { return; }
+    if (!r.landmarks || !r.landmarks.length) return;
+    var lm = r.landmarks[0], p = lm[9], th = lm[4], idx = lm[8], mid = lm[12], wr = lm[0];
+    dispatchHand(1 - p.x, p.y);
+    var pd = Math.hypot(th.x - idx.x, th.y - idx.y);
+    var od = Math.hypot(mid.x - wr.x, mid.y - wr.y);
+    if (pd < .055 && now > pinchCool) {
+      pinchCool = now + 2000; T.replay(); say('✧ 重播动画');
+    } else if (od > .42) {
+      if (T.getMode() !== 'SCATTER') { T.setMode('SCATTER'); setModeUI('SCATTER'); }
+    } else if (od < .24) {
+      if (T.getMode() !== 'TREE') { T.setMode('TREE'); setModeUI('TREE'); }
+    }
+  }
+  btn.onclick = function () {
+    if (state === 'live' || state === 'loading') disable();
+    else enable();
+  };
+  window.addEventListener('pagehide', function () { disable(true); });
+  window.__GESTURE__ = { enable: enable, disable: disable, getState: function () { return state; } };
 })();
 </script>
 </body>
