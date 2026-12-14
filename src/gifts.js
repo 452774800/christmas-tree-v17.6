@@ -42,30 +42,48 @@
       Math.round(Math.min(255, c[2] * 255 * k)) + ',' + a + ')';
   }
 
-  /* ---------- 雪地散点布局：规整的透视网格，礼物自然分散在各处 ----------
-     桌面 3 排（远 7 / 中 7 / 近 6），手机 4 排 × 5 列；
-     同一排等距、相邻排错开半格，近大远小，不堆积、不推挤。 */
+  /* 按椭圆弧长等距预生成 20 个角度：等角度会在环两端挤成一堆，
+     等弧长才能让屏幕上的礼物真正间距一致。 */
+  var RING_ANG = [];
+  (function () {
+    var STEPS = 1440, pts = [], total = 0;
+    for (var k = 0; k <= STEPS; k++) {
+      var a = k / STEPS * TAU;
+      var x = Math.cos(a), y = Math.sin(a) * 0.35;
+      if (k > 0) {
+        var dx = x - pts[k - 1].x, dy = y - pts[k - 1].y;
+        total += Math.sqrt(dx * dx + dy * dy);
+      }
+      pts.push({ a: a, x: x, y: y, s: total });
+    }
+    for (var i = 0; i < COUNT; i++) {
+      var target = (i + 0.5) / COUNT * total;
+      var lo = 0, hi = STEPS;
+      while (lo < hi) {
+        var mid = (lo + hi) >> 1;
+        if (pts[mid].s < target) lo = mid + 1; else hi = mid;
+      }
+      RING_ANG.push(pts[Math.min(lo, STEPS)].a);
+    }
+  })();
+
+  /* ---------- 三维环绕布局：20 只礼物沿雪地椭圆环按弧长等距 ----------
+     前半（靠近观察者）更大更低、后半更小更高，形成绕树一圈的立体规律感。 */
   function trackPoint(i) {
     var portrait = A.W / A.H < 0.86;
-    var ax, ay, d, s;
-    if (portrait) {
-      var prow = Math.floor(i / 5), pcol = i % 5;       // 0..3 × 0..4
-      ay = [0.14, 0.31, 0.48, 0.65][prow] + (pcol % 2 ? 0.010 : -0.010);
-      ax = -0.62 + pcol * 0.31 + (prow % 2 ? 0.045 : -0.045);
-      d = [29.0, 25.5, 22.0, 19.0][prow];
-      s = [0.40, 0.46, 0.53, 0.60][prow];
-    } else {
-      var row = i < 7 ? 0 : (i < 14 ? 1 : 2);
-      var col = row === 0 ? i : (row === 1 ? i - 7 : i - 14);
-      var n = [7, 7, 6][row];
-      ay = [0.235, 0.445, 0.665][row] + (col % 2 ? 0.008 : -0.008);
-      ax = -0.68 + (col / (n - 1)) * 1.36 + (row === 1 ? 0.055 : (row === 2 ? -0.04 : 0));
-      d = [28.0, 24.0, 20.0][row];
-      s = [0.42, 0.50, 0.60][row];
-    }
+    var ang = RING_ANG[i] + 0.18;
+    var ca = Math.cos(ang), sa = Math.sin(ang);
+    var rx = portrait ? 0.64 : 0.82;
+    var ry = portrait ? 0.34 : 0.25;
+    var cy = portrait ? 0.54 : 0.55;
+    var ax = ca * rx - (portrait ? 0 : 0.06);
+    var ay = cy + sa * ry;
+    var front = (sa + 1) * 0.5;                 // 0=最远（后半），1=最近（前半）
+    var d = portrait ? 31 - front * 10 : 29 - front * 9;
+    var s = (portrait ? 0.34 : 0.42) + front * (portrait ? 0.14 : 0.22);
     return {
-      ax: A.clamp(ax, -0.82, 0.82),
-      ay: A.clamp(ay, 0.08, 0.72),
+      ax: A.clamp(ax, -0.86, 0.86),
+      ay: A.clamp(ay, 0.04, 0.90),
       d: d, s: s
     };
   }
@@ -523,21 +541,21 @@
     }
   }
 
-  /* ---------------- 极淡雪痕：三排礼物各一条浅弧，强调规律感 ---------------- */
+  /* ---------------- 极淡雪地环轨：暗示 20 只礼物的 3D 环绕 ---------------- */
   function drawTracks(ctx, t, alpha) {
     if (alpha < 0.02) return;
-    var rows = A.W / A.H < 0.86 ? [0.14, 0.31, 0.48, 0.65] : [0.235, 0.445, 0.665];
+    var portrait = A.W / A.H < 0.86;
+    var cx = A.cx - (portrait ? 0 : 0.06 * A.W * 0.5);
+    var cy = A.oy + (portrait ? 0.54 : 0.55) * A.H * 0.5;
+    var rx = (portrait ? 0.64 : 0.82) * A.W * 0.5;
+    var ry = (portrait ? 0.34 : 0.25) * A.H * 0.5;
     ctx.save();
-    ctx.setLineDash([2, 14]);
+    ctx.setLineDash([2, 12]);
     ctx.lineWidth = 1;
-    for (var i = 0; i < rows.length; i++) {
-      var yy = A.oy + rows[i] * A.H * 0.5;
-      ctx.strokeStyle = 'rgba(168,196,228,' + (alpha * (0.10 - i * 0.014)).toFixed(3) + ')';
-      ctx.beginPath();
-      ctx.moveTo(A.W * 0.10, yy + 7);
-      ctx.quadraticCurveTo(A.W * 0.5, yy - 9, A.W * 0.90, yy + 7);
-      ctx.stroke();
-    }
+    ctx.strokeStyle = 'rgba(168,196,228,' + (alpha * 0.11).toFixed(3) + ')';
+    ctx.beginPath(); ctx.ellipse(cx, cy, rx, ry, 0, 0, TAU); ctx.stroke();
+    ctx.strokeStyle = 'rgba(168,196,228,' + (alpha * 0.05).toFixed(3) + ')';
+    ctx.beginPath(); ctx.ellipse(cx, cy, rx * 0.72, ry * 0.72, 0, 0, TAU); ctx.stroke();
     ctx.setLineDash([]);
     ctx.restore();
   }

@@ -21,15 +21,19 @@
   var HW_W = A.mobile ? 3.32 : 3.95;   // 树底半宽（世界坐标），复刻参考图的饱满树冠
   var INTRO_DUR = 3.6;
 
-  /* 5 层裙状枝叶：y0=层底、y1=层顶（归一化树高）、rb=层底半径（相对 HW_W） */
-  var TIERS = [
-    { y0: 0.00, y1: 0.30, rb: 1.00 },
-    { y0: 0.24, y1: 0.52, rb: 0.79 },
-    { y0: 0.46, y1: 0.71, rb: 0.59 },
-    { y0: 0.66, y1: 0.88, rb: 0.41 },
-    { y0: 0.83, y1: 1.00, rb: 0.25 }
-  ];
-  var TW = [0.30, 0.25, 0.20, 0.15, 0.10];   // 各层粒子权重
+  /* 16 层细密横向枝簇（复刻参考图的多层冷杉）
+     y0=层底、y1=层顶（归一化树高），rb=层底半径（相对 HW_W） */
+  var NT = 16;
+  var TIERS = [], TW = [];
+  for (var _i = 0; _i < NT; _i++) {
+    var _u0 = (_i / NT) * 0.96;
+    var _u1 = Math.min(1, _u0 + (1 / NT) * 1.80);
+    TIERS.push({ y0: _u0, y1: _u1, rb: Math.pow(1 - _u0, 0.88) });
+    TW.push(Math.pow(1 - _u0, 0.60));
+  }
+  var _twSum = 0;
+  for (_i = 0; _i < TW.length; _i++) _twSum += TW[_i];
+  for (_i = 0; _i < TW.length; _i++) TW[_i] /= _twSum;
 
   /* 单层裙形：层底宽而外翻、层顶快速收尖（伞状枝叶） */
   function skirt(u) {
@@ -389,42 +393,40 @@
       g.setTransform(dpr, 0, 0, dpr, 0, 0);
       var CX = w / 2, BY = h - pad, TY = pad;
 
-      /* 伞状三角锥轮廓：层顶收尖、层底外翻带轻微波浪 */
+      /* 细长横向枝簇：层顶收尖、底缘外展并带下垂枝梢（16 层冷杉） */
       function tierPath() {
         g.beginPath();
-        g.moveTo(CX, TY - 8);
-        /* 外凸的裙摆曲线：层顶收尖、腰部外鼓、层底宽而圆 */
-        g.bezierCurveTo(CX - rb * 0.20, TY + th * 0.30,
-          CX - rb * 0.84, BY - th * 0.36, CX - rb, BY);
-        for (var k = 0; k <= 16; k++) {
-          var t = k / 16;
+        g.moveTo(CX, TY - 5);
+        g.lineTo(CX - rb * 0.42, BY - th * 0.44);
+        g.lineTo(CX - rb * 0.96, BY - th * 0.16);
+        for (var k = 0; k <= 18; k++) {
+          var t = k / 18;
           g.lineTo(CX - rb + 2 * rb * t,
-            BY + Math.sin(t * Math.PI * 5 + i * 0.8) * th * 0.035);
+            BY + th * 0.05 + Math.sin(t * Math.PI * 4 + i * 0.55) * th * 0.14);
         }
-        g.bezierCurveTo(CX + rb * 0.84, BY - th * 0.36,
-          CX + rb * 0.20, TY + th * 0.30, CX, TY - 8);
+        g.lineTo(CX + rb * 0.42, BY - th * 0.44);
         g.closePath();
       }
 
       /* 体积渐变：内深玫粉 → 外亮粉白 */
       tierPath();
       var vg = g.createRadialGradient(CX, TY + th * 0.26, 0, CX, BY, rb * 1.25);
-      vg.addColorStop(0, 'rgba(178,66,126,0.97)');
-      vg.addColorStop(0.40, 'rgba(214,92,158,0.96)');
-      vg.addColorStop(0.76, 'rgba(240,150,198,0.94)');
-      vg.addColorStop(1, 'rgba(255,220,242,0.88)');
+      vg.addColorStop(0, 'rgba(196,96,152,0.95)');
+      vg.addColorStop(0.40, 'rgba(224,130,184,0.94)');
+      vg.addColorStop(0.76, 'rgba(244,178,216,0.92)');
+      vg.addColorStop(1, 'rgba(255,232,246,0.86)');
       g.fillStyle = vg; g.fill();
 
       /* 针叶纹理：从枝轴斜向外扫出的细丝，外缘更亮 */
       g.save(); tierPath(); g.clip();
-      var needles = A.mobile ? 760 : 1200;
+      var needles = A.mobile ? 300 : 560;
       for (var j = 0; j < needles; j++) {
         var u = Math.random();
         var yy = TY + u * th;
         var half = rb * Math.min(1, 0.10 + 0.90 * Math.pow(u, 0.58));
         var side = Math.random() < 0.5 ? -1 : 1;
         var xx = CX + side * half * Math.pow(Math.random(), 0.6) * 0.94;
-        var len = A.rnd(5, 17) * (0.5 + u * 1.1);
+        var len = A.rnd(3, 10) * (0.5 + u * 0.9);
         var edge = Math.min(1, Math.abs(xx - CX) / Math.max(1, half));
         g.strokeStyle = edge > 0.68 ? 'rgba(255,228,246,0.52)' : 'rgba(148,50,106,0.30)';
         g.lineWidth = edge > 0.68 ? 0.9 : 0.7;
@@ -435,19 +437,19 @@
       }
       /* 层顶暗影：让相邻层之间有明显的凹陷 */
       var sg = g.createLinearGradient(0, TY - 8, 0, TY + th * 0.32);
-      sg.addColorStop(0, 'rgba(112,40,92,0.38)');
+      sg.addColorStop(0, 'rgba(112,40,92,0.24)');
       sg.addColorStop(1, 'rgba(112,40,92,0)');
       g.fillStyle = sg; g.fillRect(0, TY - 10, w, th * 0.42);
       g.restore();
 
       /* 层底霜亮边 */
-      g.strokeStyle = 'rgba(255,242,252,0.70)';
-      g.lineWidth = 1.5;
+      g.strokeStyle = 'rgba(255,242,252,0.40)';
+      g.lineWidth = 1.0;
       g.beginPath();
       for (var kk = 0; kk <= 24; kk++) {
         var t2 = kk / 24;
         var x2 = CX - rb + 2 * rb * t2;
-        var y2 = BY + Math.sin(t2 * Math.PI * 5 + i * 0.8) * th * 0.035;
+        var y2 = BY + th * 0.05 + Math.sin(t2 * Math.PI * 4 + i * 0.55) * th * 0.14;
         if (kk === 0) g.moveTo(x2, y2); else g.lineTo(x2, y2);
       }
       g.stroke();
@@ -597,11 +599,11 @@
     if (ga <= 0.01) return;
     var visible = A.smooth(0.55, 1.0, introT);
 
-    /* 先勾出 5 层裙边：每条朝观察者的下凸亮弧，明确层叠轮廓 */
+    /* 层间淡弧：16 层里隔层勾一条，避免过密 */
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
     var grown = A.smooth(0.28, 1.0, introT);
-    for (var ti = 0; ti < TIERS.length; ti++) {
+    for (var ti = 0; ti < TIERS.length; ti += 2) {
       var T = TIERS[ti];
       if (T.y0 > grown + 0.03) continue;
       var hh = T.y0 + 0.02;
@@ -614,10 +616,10 @@
         if (s === 0) ctx.moveTo(A.projX(), A.projY());
         else ctx.lineTo(A.projX(), A.projY());
       }
-      ctx.strokeStyle = 'rgba(196,92,152,' + (0.055 * ga).toFixed(3) + ')';
-      ctx.lineWidth = 8; ctx.stroke();
-      ctx.strokeStyle = 'rgba(255,236,248,' + (0.20 * ga).toFixed(3) + ')';
-      ctx.lineWidth = 1.4; ctx.stroke();
+      ctx.strokeStyle = 'rgba(196,92,152,' + (0.035 * ga).toFixed(3) + ')';
+      ctx.lineWidth = 6; ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,236,248,' + (0.10 * ga).toFixed(3) + ')';
+      ctx.lineWidth = 1.0; ctx.stroke();
     }
 
     var steps = A.mobile ? 300 : 460;

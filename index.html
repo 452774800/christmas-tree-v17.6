@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-CN" data-build="christmas-tree-v22-solid">
+<html lang="zh-CN" data-build="christmas-tree-v23-fir16">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no" />
@@ -1256,15 +1256,19 @@ body.introing .toast { opacity: 0 !important; pointer-events: none !important; }
   var HW_W = A.mobile ? 3.32 : 3.95;   // 树底半宽（世界坐标），复刻参考图的饱满树冠
   var INTRO_DUR = 3.6;
 
-  /* 5 层裙状枝叶：y0=层底、y1=层顶（归一化树高）、rb=层底半径（相对 HW_W） */
-  var TIERS = [
-    { y0: 0.00, y1: 0.30, rb: 1.00 },
-    { y0: 0.24, y1: 0.52, rb: 0.79 },
-    { y0: 0.46, y1: 0.71, rb: 0.59 },
-    { y0: 0.66, y1: 0.88, rb: 0.41 },
-    { y0: 0.83, y1: 1.00, rb: 0.25 }
-  ];
-  var TW = [0.30, 0.25, 0.20, 0.15, 0.10];   // 各层粒子权重
+  /* 16 层细密横向枝簇（复刻参考图的多层冷杉）
+     y0=层底、y1=层顶（归一化树高），rb=层底半径（相对 HW_W） */
+  var NT = 16;
+  var TIERS = [], TW = [];
+  for (var _i = 0; _i < NT; _i++) {
+    var _u0 = (_i / NT) * 0.96;
+    var _u1 = Math.min(1, _u0 + (1 / NT) * 1.80);
+    TIERS.push({ y0: _u0, y1: _u1, rb: Math.pow(1 - _u0, 0.88) });
+    TW.push(Math.pow(1 - _u0, 0.60));
+  }
+  var _twSum = 0;
+  for (_i = 0; _i < TW.length; _i++) _twSum += TW[_i];
+  for (_i = 0; _i < TW.length; _i++) TW[_i] /= _twSum;
 
   /* 单层裙形：层底宽而外翻、层顶快速收尖（伞状枝叶） */
   function skirt(u) {
@@ -1624,42 +1628,40 @@ body.introing .toast { opacity: 0 !important; pointer-events: none !important; }
       g.setTransform(dpr, 0, 0, dpr, 0, 0);
       var CX = w / 2, BY = h - pad, TY = pad;
 
-      /* 伞状三角锥轮廓：层顶收尖、层底外翻带轻微波浪 */
+      /* 细长横向枝簇：层顶收尖、底缘外展并带下垂枝梢（16 层冷杉） */
       function tierPath() {
         g.beginPath();
-        g.moveTo(CX, TY - 8);
-        /* 外凸的裙摆曲线：层顶收尖、腰部外鼓、层底宽而圆 */
-        g.bezierCurveTo(CX - rb * 0.20, TY + th * 0.30,
-          CX - rb * 0.84, BY - th * 0.36, CX - rb, BY);
-        for (var k = 0; k <= 16; k++) {
-          var t = k / 16;
+        g.moveTo(CX, TY - 5);
+        g.lineTo(CX - rb * 0.42, BY - th * 0.44);
+        g.lineTo(CX - rb * 0.96, BY - th * 0.16);
+        for (var k = 0; k <= 18; k++) {
+          var t = k / 18;
           g.lineTo(CX - rb + 2 * rb * t,
-            BY + Math.sin(t * Math.PI * 5 + i * 0.8) * th * 0.035);
+            BY + th * 0.05 + Math.sin(t * Math.PI * 4 + i * 0.55) * th * 0.14);
         }
-        g.bezierCurveTo(CX + rb * 0.84, BY - th * 0.36,
-          CX + rb * 0.20, TY + th * 0.30, CX, TY - 8);
+        g.lineTo(CX + rb * 0.42, BY - th * 0.44);
         g.closePath();
       }
 
       /* 体积渐变：内深玫粉 → 外亮粉白 */
       tierPath();
       var vg = g.createRadialGradient(CX, TY + th * 0.26, 0, CX, BY, rb * 1.25);
-      vg.addColorStop(0, 'rgba(178,66,126,0.97)');
-      vg.addColorStop(0.40, 'rgba(214,92,158,0.96)');
-      vg.addColorStop(0.76, 'rgba(240,150,198,0.94)');
-      vg.addColorStop(1, 'rgba(255,220,242,0.88)');
+      vg.addColorStop(0, 'rgba(196,96,152,0.95)');
+      vg.addColorStop(0.40, 'rgba(224,130,184,0.94)');
+      vg.addColorStop(0.76, 'rgba(244,178,216,0.92)');
+      vg.addColorStop(1, 'rgba(255,232,246,0.86)');
       g.fillStyle = vg; g.fill();
 
       /* 针叶纹理：从枝轴斜向外扫出的细丝，外缘更亮 */
       g.save(); tierPath(); g.clip();
-      var needles = A.mobile ? 760 : 1200;
+      var needles = A.mobile ? 300 : 560;
       for (var j = 0; j < needles; j++) {
         var u = Math.random();
         var yy = TY + u * th;
         var half = rb * Math.min(1, 0.10 + 0.90 * Math.pow(u, 0.58));
         var side = Math.random() < 0.5 ? -1 : 1;
         var xx = CX + side * half * Math.pow(Math.random(), 0.6) * 0.94;
-        var len = A.rnd(5, 17) * (0.5 + u * 1.1);
+        var len = A.rnd(3, 10) * (0.5 + u * 0.9);
         var edge = Math.min(1, Math.abs(xx - CX) / Math.max(1, half));
         g.strokeStyle = edge > 0.68 ? 'rgba(255,228,246,0.52)' : 'rgba(148,50,106,0.30)';
         g.lineWidth = edge > 0.68 ? 0.9 : 0.7;
@@ -1670,19 +1672,19 @@ body.introing .toast { opacity: 0 !important; pointer-events: none !important; }
       }
       /* 层顶暗影：让相邻层之间有明显的凹陷 */
       var sg = g.createLinearGradient(0, TY - 8, 0, TY + th * 0.32);
-      sg.addColorStop(0, 'rgba(112,40,92,0.38)');
+      sg.addColorStop(0, 'rgba(112,40,92,0.24)');
       sg.addColorStop(1, 'rgba(112,40,92,0)');
       g.fillStyle = sg; g.fillRect(0, TY - 10, w, th * 0.42);
       g.restore();
 
       /* 层底霜亮边 */
-      g.strokeStyle = 'rgba(255,242,252,0.70)';
-      g.lineWidth = 1.5;
+      g.strokeStyle = 'rgba(255,242,252,0.40)';
+      g.lineWidth = 1.0;
       g.beginPath();
       for (var kk = 0; kk <= 24; kk++) {
         var t2 = kk / 24;
         var x2 = CX - rb + 2 * rb * t2;
-        var y2 = BY + Math.sin(t2 * Math.PI * 5 + i * 0.8) * th * 0.035;
+        var y2 = BY + th * 0.05 + Math.sin(t2 * Math.PI * 4 + i * 0.55) * th * 0.14;
         if (kk === 0) g.moveTo(x2, y2); else g.lineTo(x2, y2);
       }
       g.stroke();
@@ -1832,11 +1834,11 @@ body.introing .toast { opacity: 0 !important; pointer-events: none !important; }
     if (ga <= 0.01) return;
     var visible = A.smooth(0.55, 1.0, introT);
 
-    /* 先勾出 5 层裙边：每条朝观察者的下凸亮弧，明确层叠轮廓 */
+    /* 层间淡弧：16 层里隔层勾一条，避免过密 */
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
     var grown = A.smooth(0.28, 1.0, introT);
-    for (var ti = 0; ti < TIERS.length; ti++) {
+    for (var ti = 0; ti < TIERS.length; ti += 2) {
       var T = TIERS[ti];
       if (T.y0 > grown + 0.03) continue;
       var hh = T.y0 + 0.02;
@@ -1849,10 +1851,10 @@ body.introing .toast { opacity: 0 !important; pointer-events: none !important; }
         if (s === 0) ctx.moveTo(A.projX(), A.projY());
         else ctx.lineTo(A.projX(), A.projY());
       }
-      ctx.strokeStyle = 'rgba(196,92,152,' + (0.055 * ga).toFixed(3) + ')';
-      ctx.lineWidth = 8; ctx.stroke();
-      ctx.strokeStyle = 'rgba(255,236,248,' + (0.20 * ga).toFixed(3) + ')';
-      ctx.lineWidth = 1.4; ctx.stroke();
+      ctx.strokeStyle = 'rgba(196,92,152,' + (0.035 * ga).toFixed(3) + ')';
+      ctx.lineWidth = 6; ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,236,248,' + (0.10 * ga).toFixed(3) + ')';
+      ctx.lineWidth = 1.0; ctx.stroke();
     }
 
     var steps = A.mobile ? 300 : 460;
@@ -2058,30 +2060,48 @@ body.introing .toast { opacity: 0 !important; pointer-events: none !important; }
       Math.round(Math.min(255, c[2] * 255 * k)) + ',' + a + ')';
   }
 
-  /* ---------- 雪地散点布局：规整的透视网格，礼物自然分散在各处 ----------
-     桌面 3 排（远 7 / 中 7 / 近 6），手机 4 排 × 5 列；
-     同一排等距、相邻排错开半格，近大远小，不堆积、不推挤。 */
+  /* 按椭圆弧长等距预生成 20 个角度：等角度会在环两端挤成一堆，
+     等弧长才能让屏幕上的礼物真正间距一致。 */
+  var RING_ANG = [];
+  (function () {
+    var STEPS = 1440, pts = [], total = 0;
+    for (var k = 0; k <= STEPS; k++) {
+      var a = k / STEPS * TAU;
+      var x = Math.cos(a), y = Math.sin(a) * 0.35;
+      if (k > 0) {
+        var dx = x - pts[k - 1].x, dy = y - pts[k - 1].y;
+        total += Math.sqrt(dx * dx + dy * dy);
+      }
+      pts.push({ a: a, x: x, y: y, s: total });
+    }
+    for (var i = 0; i < COUNT; i++) {
+      var target = (i + 0.5) / COUNT * total;
+      var lo = 0, hi = STEPS;
+      while (lo < hi) {
+        var mid = (lo + hi) >> 1;
+        if (pts[mid].s < target) lo = mid + 1; else hi = mid;
+      }
+      RING_ANG.push(pts[Math.min(lo, STEPS)].a);
+    }
+  })();
+
+  /* ---------- 三维环绕布局：20 只礼物沿雪地椭圆环按弧长等距 ----------
+     前半（靠近观察者）更大更低、后半更小更高，形成绕树一圈的立体规律感。 */
   function trackPoint(i) {
     var portrait = A.W / A.H < 0.86;
-    var ax, ay, d, s;
-    if (portrait) {
-      var prow = Math.floor(i / 5), pcol = i % 5;       // 0..3 × 0..4
-      ay = [0.14, 0.31, 0.48, 0.65][prow] + (pcol % 2 ? 0.010 : -0.010);
-      ax = -0.62 + pcol * 0.31 + (prow % 2 ? 0.045 : -0.045);
-      d = [29.0, 25.5, 22.0, 19.0][prow];
-      s = [0.40, 0.46, 0.53, 0.60][prow];
-    } else {
-      var row = i < 7 ? 0 : (i < 14 ? 1 : 2);
-      var col = row === 0 ? i : (row === 1 ? i - 7 : i - 14);
-      var n = [7, 7, 6][row];
-      ay = [0.235, 0.445, 0.665][row] + (col % 2 ? 0.008 : -0.008);
-      ax = -0.68 + (col / (n - 1)) * 1.36 + (row === 1 ? 0.055 : (row === 2 ? -0.04 : 0));
-      d = [28.0, 24.0, 20.0][row];
-      s = [0.42, 0.50, 0.60][row];
-    }
+    var ang = RING_ANG[i] + 0.18;
+    var ca = Math.cos(ang), sa = Math.sin(ang);
+    var rx = portrait ? 0.64 : 0.82;
+    var ry = portrait ? 0.34 : 0.25;
+    var cy = portrait ? 0.54 : 0.55;
+    var ax = ca * rx - (portrait ? 0 : 0.06);
+    var ay = cy + sa * ry;
+    var front = (sa + 1) * 0.5;                 // 0=最远（后半），1=最近（前半）
+    var d = portrait ? 31 - front * 10 : 29 - front * 9;
+    var s = (portrait ? 0.34 : 0.42) + front * (portrait ? 0.14 : 0.22);
     return {
-      ax: A.clamp(ax, -0.82, 0.82),
-      ay: A.clamp(ay, 0.08, 0.72),
+      ax: A.clamp(ax, -0.86, 0.86),
+      ay: A.clamp(ay, 0.04, 0.90),
       d: d, s: s
     };
   }
@@ -2539,21 +2559,21 @@ body.introing .toast { opacity: 0 !important; pointer-events: none !important; }
     }
   }
 
-  /* ---------------- 极淡雪痕：三排礼物各一条浅弧，强调规律感 ---------------- */
+  /* ---------------- 极淡雪地环轨：暗示 20 只礼物的 3D 环绕 ---------------- */
   function drawTracks(ctx, t, alpha) {
     if (alpha < 0.02) return;
-    var rows = A.W / A.H < 0.86 ? [0.14, 0.31, 0.48, 0.65] : [0.235, 0.445, 0.665];
+    var portrait = A.W / A.H < 0.86;
+    var cx = A.cx - (portrait ? 0 : 0.06 * A.W * 0.5);
+    var cy = A.oy + (portrait ? 0.54 : 0.55) * A.H * 0.5;
+    var rx = (portrait ? 0.64 : 0.82) * A.W * 0.5;
+    var ry = (portrait ? 0.34 : 0.25) * A.H * 0.5;
     ctx.save();
-    ctx.setLineDash([2, 14]);
+    ctx.setLineDash([2, 12]);
     ctx.lineWidth = 1;
-    for (var i = 0; i < rows.length; i++) {
-      var yy = A.oy + rows[i] * A.H * 0.5;
-      ctx.strokeStyle = 'rgba(168,196,228,' + (alpha * (0.10 - i * 0.014)).toFixed(3) + ')';
-      ctx.beginPath();
-      ctx.moveTo(A.W * 0.10, yy + 7);
-      ctx.quadraticCurveTo(A.W * 0.5, yy - 9, A.W * 0.90, yy + 7);
-      ctx.stroke();
-    }
+    ctx.strokeStyle = 'rgba(168,196,228,' + (alpha * 0.11).toFixed(3) + ')';
+    ctx.beginPath(); ctx.ellipse(cx, cy, rx, ry, 0, 0, TAU); ctx.stroke();
+    ctx.strokeStyle = 'rgba(168,196,228,' + (alpha * 0.05).toFixed(3) + ')';
+    ctx.beginPath(); ctx.ellipse(cx, cy, rx * 0.72, ry * 0.72, 0, 0, TAU); ctx.stroke();
     ctx.setLineDash([]);
     ctx.restore();
   }
@@ -3461,7 +3481,7 @@ body.introing .toast { opacity: 0 !important; pointer-events: none !important; }
 
   /* ---------- 对外 API（保持与原版兼容，手势模块直接复用） ---------- */
   window.__TREE__ = {
-    version: 'v22-solid',
+    version: 'v23-fir16',
     replay: function () { T.replay(); },
     setBlessing: function (a, b) {
       var to = $('blessing-to');
