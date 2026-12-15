@@ -2,7 +2,7 @@
 
 参考抖音「你也钟情于粉色吗？`#圣诞树代码`」（@烬羽）一比一复刻树形象：**16 层细密横向枝簇的多层冷杉（高密度不透明体积，粒子覆盖在枝叶上）+ 贴着裙边盘旋 3.5 圈的粉色螺旋缎带 + 亮片心形顶饰 + 树底霜光圆盘与小礼物 + 左侧 `noel.js` 代码编辑器**。背景是**冬天的雪白雪地**，20 只礼物重做为**经典圣诞礼物**并融入雪花散布在全画面。默认祝福称呼为 **「美丽的岁岁老师」**（写进仓库 `config.json`，打开网址即可生效）。
 
-`index.html` 单文件约 165KB，零 CDN 依赖，离线可看树与雪景；「手势操控」的 MediaPipe 依赖已打包到 `vendor/mediapipe/`（约 26MB），无需联网即可启用（部署时需连同该目录一起上传）。
+`index.html` 单文件约 190KB，零 CDN 依赖，离线可看树与雪景；默认背景音乐 **Jingle Bells**（`assets/jingle-bells.mp3`，约 2.8MB）与「手势操控」的 MediaPipe 依赖（`vendor/mediapipe/`，约 26MB）均已打包，无需联网即可启用（部署时需连同这两个目录一起上传）。
 
 - **在线预览**：https://452774800.github.io/christmas-tree-v17.6/
 - 本地预览：直接双击 `index.html`，或 `python -m http.server` 后访问
@@ -83,6 +83,7 @@
 | `✋ 手势` | 开启摄像头手势操控 |
 | `聚合 (Space)` / `散开 (Z)` | 树 ⇄ 雪花（右下胶囊同效） |
 | `X` / 双击画面 | 重播开场 |
+| `P` / 左下圆形播放键 | 播放 / 暂停背景音乐 |
 | `H` | 隐藏 / 显示界面 |
 | `M` | 打开照片管理 |
 | 鼠标 / 手指移动 | 轻微视差转动 |
@@ -99,9 +100,33 @@
 
 面板底部「**保存全部**」立即保存并提示；`window.__SAVE__.save() / get() / collect() / apply() / share() / pack() / unpack()` 可手动调用。
 
+### 背景音乐（v28 新增）
+
+- **默认曲 Jingle Bells**：`assets/jingle-bells.mp3` 随仓库打包，打开页面即可播放；曲长 1:42。
+- **仿酷狗播放键**：左下角玫红圆形播放/暂停键（播放时外圈虚线光盘缓慢旋转）、歌名、可拖动进度条与 `0:00 / 1:42` 时间、循环按钮、换歌按钮、音量滑块。点播放键或按 `P` 自由播放 / 暂停；进度可任意跳转。
+- **设置界面自由换歌**：定制面板「背景音乐」区可「上传歌曲」「恢复默认」，并显示当前曲名、音量、循环开关；播放条上的 ♫ 也能直接换歌。
+- **多格式上传**：mp3 / wav / ogg / oga / opus / m4a / aac / flac / webm / mp4 / wma / aiff 等，**默认按 mp3 处理**（`accept` 首选 `.mp3,audio/mpeg`），单文件 ≤ 60MB，格式不支持或过大都有中文提示。也可以直接把从酷狗等平台下载好的歌曲文件传进来。
+- 上传后生成 `blob:` 地址播放，并把文件存进独立 IndexedDB（`xmas-music-db` / `track`），**刷新后仍是你的歌**；音量、循环、播放意愿存 localStorage（刷新后首次交互自动续播）；歌曲只在本机，不上传服务器。
+- `window.__MUSIC__` 提供 `play/pause/toggle/seek/setVolume/setLoop/useFile/useDefault/diag`。
+
+> 默认曲版权：**Jingle Bells (120bpm)** — Kevin MacLeod (incompetech.com)，**CC BY 3.0**，经 Wikimedia Commons 转码为 MP3。旋律本身属公有领域；若替换为自己上传的歌曲，请自行遵守该曲目的授权。
+
 ### 手势操控
 
-点右上角 **✋ 手势**（需 HTTPS 或 localhost；**不能直接用 `file://` 双击打开**，因为浏览器禁止本地 ESM 加载，此时会自动回退到 CDN）。MediaPipe Tasks Vision 0.10.3、wasm 与 HandLandmarker 模型已打包在 `vendor/mediapipe/`（约 26MB），**优先从本地加载**，失败才依次回退 jsdelivr / jsdmirror / fastly 与 googleapis 模型。张开手掌散开、握拳聚合、捏合重播、移动手掌转动视角。
+点右上角 **✋ 手势**（需 HTTPS 或 localhost；**不能直接用 `file://` 双击打开**，因为浏览器禁止本地 ESM 加载，此时会自动回退到 CDN）。MediaPipe Tasks Vision 0.10.3、wasm 与 HandLandmarker 模型已打包在 `vendor/mediapipe/`（约 26MB），**优先从本地加载**，失败才依次回退 jsdelivr / jsdmirror / fastly 与 googleapis 模型。
+
+**v28 参照抖音视频里的手势姿势**：
+
+| 手势 | 效果 |
+|---|---|
+| **握拳** | **聚合**成树（视频里的聚合手势，保持不变） |
+| 张开手掌 | 散开成雪 |
+| **食指 + 中指并拢伸直**（其余手指收起） | 打开当前选中礼物盒里的照片 |
+| **手掌向右挥动** | 切换**下一个**礼物盒（向左挥上一个） |
+| 捏合 | 重播开场 |
+| 移动手掌 | 轻微视差转动视角 |
+
+被选中的礼物盒会套上**玫红虚线光环 + 白色外圈 + 序号胶囊**，切换时给出「第 N / 20 个礼物」提示；挥手命中后短暂抑制手型判定，避免移动中张掌误触发散开。手势在树态下触发时会自动切到散开并排队兑现，等礼物出现后再开箱。`GIFTS.gestureMove(dir)` / `GIFTS.gestureOpen()` / `GIFTS.gestureCursor()` 与 `GESTURE.feedSwipe(±1)` 可用于自测。
 
 **v27 修复了「摄像头能开但手势完全没用」**，逐项根因：
 
@@ -113,7 +138,9 @@
 - 判定按**手掌尺寸归一化**（手离镜头远近都稳定），优先级 **握拳 > 捏合 > 张掌**，避免握拳时拇指贴食指被误判成捏合重播；连续 2 帧生效并带滞回
 - 预览小窗实时画骨骼与状态文字；`GESTURE.diag()` 输出 state / camera / videoReady / model / frames / errors / loopRunning 等，便于排查
 
-`GESTURE.analyze(landmarks)` / `GESTURE.feed(lm, times)` 可用合成关键点自测。无摄像头 / 拒绝权限 / 模型失败会给出明确中文提示并降级为按钮 + 键盘 + 鼠标。
+v28 另修了一处判定冲突：双指并拢时弯曲的无名指/小指会拉低平均伸展度，被旧「握拳」规则误吞；现在**握拳要求四指全部收起**，双指并拢判定要求食中指伸直、指尖间距小于半个掌宽、拇指不贴食指，二者不再混淆。
+
+`GESTURE.analyze(landmarks)` / `GESTURE.feed(lm, times)` / `GESTURE.feedSwipe(±1)` 可用合成关键点自测，`GESTURE.diag()` 输出摄像头、模型、帧数、挥手方向、当前礼物序号等。无摄像头 / 拒绝权限 / 模型失败会给出明确中文提示并降级为按钮 + 键盘 + 鼠标。
 
 ---
 
@@ -125,7 +152,8 @@
 |---|---|---|
 | `#bg` | Canvas2D | 雪白天空 + 远山雪松 + 雪丘 + 霜光圆盘 + 三层飘雪 + **16 层实体枝叶烘焙层**（静止时每 2 帧） |
 | `#gl` | **WebGL 点精灵** | 12000 点（手机 6800）：16 层枝簇粒子 / 裙边亮带 / 螺旋缎带 / 霜花，一次 drawArrays；开场生成、错峰、散开、投影、闪烁全在顶点着色器；片元阶段叠加**屏幕避让遮罩** |
-| `#top` | Canvas2D | 隔层淡弧 + 螺旋缎带曲线、20 只圣诞礼物、光屑绽放、悬浮小礼物与照片卡、近景六角霜晶、心形顶饰、树底小礼物 |
+| `#top` | Canvas2D | 隔层淡弧 + 螺旋缎带曲线、20 只圣诞礼物（含手势选中光环）、光屑绽放、悬浮小礼物与照片卡、近景六角霜晶、心形顶饰、树底小礼物 |
+| DOM | `<audio>` | 背景音乐播放条、设置面板换歌区；音频由 `music.js` 驱动 |
 
 模块（`src/` 由 `build.py` 内联成单文件）：
 
@@ -136,8 +164,10 @@
 | `tree.js` | 16 层细密枝簇冷杉、螺旋缎带、开场生成、心形、散开成六角雪花 / 聚合、**雪花避让遮罩** |
 | `gifts.js` | 20 只圣诞礼物、**分层抖动网格散布**、悬浮小礼物、照片卡、`maskRects`、开箱与光屑 |
 | `photos.js` | 20 槽照片上传 / 绑定 / 展示 / IndexedDB / 拖拽 |
-| `gesture.js` | MediaPipe 手势操控（本地依赖优先 + CPU delegate + 异常自愈 + 意图排队）与降级 |
+| `gesture.js` | MediaPipe 手势操控（本地依赖优先 + CPU delegate + 异常自愈 + 意图排队 + 双指/挥手判定）与降级 |
+| `music.js` | **背景音乐播放、仿酷狗播放键、多格式上传换歌、IndexedDB 持久化** |
 | `vendor/mediapipe/` | 本地打包的 Tasks Vision ESM、wasm 与手部模型（约 26MB） |
+| `assets/jingle-bells.mp3` | **默认背景音乐**（CC BY 3.0，约 2.8MB） |
 | `ui.js` | 模块编排、交互、面板、保存 / 分享、`window.__TREE__` API |
 | `config.json` | **线上仓库默认祝福文字与样式**，改它换默认无需重新构建 |
 | `app.css` / `shell.html` | 雪白玻璃 UI、noel.js 代码卡与页面骨架 |
@@ -159,6 +189,9 @@ __TREE__.setRibbon(1.2)          // 飘雪强度
 __SAVE__.share()                 // 生成分享链接
 __SAVE__.source()                // builtin / config / local / hash
 GESTURE.diag()                   // 手势链路诊断
+GESTURE.feedSwipe(1)             // 合成右挥，切下一个礼物
+__MUSIC__.toggle() / diag()      // 音乐播放 / 状态
+__MUSIC__.useDefault()           // 恢复 Jingle Bells
 window.PHOTOS.openManage()       // 20 槽管理
 window.GIFTS.boxes               // 20 只礼物状态
 ```
@@ -175,7 +208,7 @@ export GITHUB_TOKEN=ghp_xxx
 bash deploy.sh
 ```
 
-或推到 `main` 分支 → Settings → Pages → `main` / `root`；仓库自带 `.github/workflows/pages.yml`。**需要一并上传 `index.html`、`config.json` 与整个 `vendor/mediapipe/` 目录**（手势离线依赖）。
+或推到 `main` 分支 → Settings → Pages → `main` / `root`；仓库自带 `.github/workflows/pages.yml`。**需要一并上传 `index.html`、`config.json`、`assets/jingle-bells.mp3` 与整个 `vendor/mediapipe/` 目录**（音乐与手势的离线依赖）。
 
 > 安全提示：曾在本机终端出现过 GitHub PAT，建议到 GitHub Settings → Developer settings 撤销并重新生成，不要写进任何前端文件。
 
@@ -185,5 +218,6 @@ bash deploy.sh
 
 - 桌面 12000 装饰粒子 / 手机 6800，`devicePixelRatio` 上限 2
 - 背景烘焙缓存、按需节流；粒子单次 draw call；遮罩 1/3 分辨率、每 2 帧重绘，仅散开态启用
-- **v27 已验证**：桌面 1280×800 与手机 390×844，无 JS 报错；20 只礼物全部可命中；遮罩在祝福文字区为 0 / 空白区为 1；分享链接往返与恢复正确（`#s=` 用过即清）；真实摄像头链路以本地 CPU 模型跑通 `detectForVideo`（连续 71 帧零异常、重开后仍正常）；合成关键点 `open → SCATTER`、`fist → TREE` 生效；默认称呼为「美丽的岁岁老师」
+- **v28 已验证**：桌面 1280×800 与手机 390×844，无 JS 报错；20 只礼物全部可命中；遮罩在祝福文字区为 0 / 空白区为 1；分享链接往返与恢复正确（`#s=` 用过即清）；真实摄像头链路以本地 CPU 模型跑通 `detectForVideo`；合成手势 `open → SCATTER`、`fist → TREE`、`two → 照片打开`、右挥 → 第 2 个礼物 / 左挥 → 第 1 个；默认曲加载 1:42、播放键/进度/音量/循环、WAV 上传与刷新持久化、恢复默认均正常；播放器与形态切换按钮在手机上不重叠。默认称呼为「美丽的岁岁老师」
+- v27 起：合成关键点与真实摄像头链路双双验证，`#fx` 遮罩仅在散开态启用
 - 所有动画基于 `dt` 与进度插值，掉帧时不会错位

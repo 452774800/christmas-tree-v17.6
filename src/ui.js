@@ -123,6 +123,7 @@
     else if (k === 'x') T.replay();
     else if (k === 'h') document.body.classList.toggle('v176-hidden');
     else if (k === 'm') window.PHOTOS && window.PHOTOS.openManage();
+    else if (k === 'p' && window.MUSIC) window.MUSIC.toggle();
     else if (k === 'escape' && T.isIntro()) T.skipIntro();
   });
 
@@ -357,7 +358,7 @@
 
   /* ---------- 对外 API（保持与原版兼容，手势模块直接复用） ---------- */
   window.__TREE__ = {
-    version: 'v27-share',
+    version: 'v28-music',
     replay: function () { T.replay(); },
     setFontSize: function (v) {
       var s = document.querySelector('.blessing-script');
@@ -393,6 +394,7 @@
     initPanel();
     if (window.PHOTOS) window.PHOTOS.init();
     if (window.GESTURE && window.GESTURE.init) window.GESTURE.init();
+    if (window.MUSIC && window.MUSIC.init) window.MUSIC.init();
     syncModeBtn();
     /* 调试：?nointro=1 跳过开场；?intro=0.5 定格开场 */
     var m = /[?&]intro=([\d.]+)/.exec(location.search);

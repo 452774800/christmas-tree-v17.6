@@ -1,9 +1,10 @@
 <!DOCTYPE html>
-<html lang="zh-CN" data-build="christmas-tree-v27-share">
+<html lang="zh-CN" data-build="christmas-tree-v28-music">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no" />
 <meta name="theme-color" content="#DCE9F8" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 2 L25 17 H7 Z' fill='%23C2416B'/%3E%3Cpath d='M16 10 L28 26 H4 Z' fill='%23E0659B'/%3E%3Crect x='14' y='26' width='4' height='5' fill='%238B5A2B'/%3E%3C/svg%3E" />
 <title>Merry Christmas · 雪地里的粉色星光圣诞树</title>
 <meta name="description" content="一只圣诞礼物开出满天粉色星光，在雪地里长成缠绕缎带的圣诞树；散开成雪，20 只圣诞礼物里藏着你的照片。" />
 <style>
@@ -289,6 +290,7 @@ body.v176-hidden .v176-mode,
 body.v176-hidden .gift-hint,
 body.v176-hidden .blessing,
 body.v176-hidden .code-card,
+body.v176-hidden .music-player,
 body.v176-hidden .intro-skip { opacity: 0 !important; pointer-events: none !important; }
 
 /* 开场期间收起常规 UI，保留代码卡（视频里代码与树同时出现） */
@@ -514,6 +516,101 @@ body.introing .toast { opacity: 0 !important; pointer-events: none !important; }
 #gesture-preview.gesture-live { border-color: rgba(110, 190, 150, .75); }
 #gesture-preview.gesture-err { border-color: rgba(214, 92, 110, .80); }
 
+/* ---------------- 背景音乐：仿酷狗圆形播放键（v28） ---------------- */
+.music-player {
+  position: fixed; left: 20px; bottom: 20px; z-index: 7;
+  display: flex; align-items: center; gap: 9px;
+  padding: 7px 11px 7px 7px;
+  border: 1px solid var(--line); border-radius: 999px;
+  background: var(--glass);
+  -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+  box-shadow: 0 10px 30px rgba(110, 140, 180, .22);
+  width: 330px; max-width: calc(100vw - 40px);
+  transition: opacity .5s ease;
+}
+.music-play {
+  position: relative; flex: 0 0 auto;
+  width: 38px; height: 38px; border: 0; border-radius: 50%;
+  background: linear-gradient(135deg, #C2416B, #E574A6);
+  box-shadow: 0 4px 14px rgba(194, 65, 107, .36);
+  cursor: pointer; display: flex; align-items: center; justify-content: center;
+  transition: transform .2s ease, box-shadow .2s ease;
+}
+.music-play:hover { transform: scale(1.07); box-shadow: 0 6px 18px rgba(194, 65, 107, .48); }
+.music-disc {
+  position: absolute; inset: -4px; border-radius: 50%;
+  border: 1px dashed rgba(194, 65, 107, .55);
+  opacity: 0; transition: opacity .3s ease;
+}
+.music-player.playing .music-disc { opacity: 1; animation: music-spin 6s linear infinite; }
+@keyframes music-spin { to { transform: rotate(360deg); } }
+.music-ico-play {
+  width: 0; height: 0; margin-left: 3px;
+  border-left: 11px solid #fff;
+  border-top: 7px solid transparent; border-bottom: 7px solid transparent;
+}
+.music-ico-pause {
+  display: none; width: 11px; height: 13px;
+  border-left: 4px solid #fff; border-right: 4px solid #fff;
+}
+.music-player.playing .music-ico-play { display: none; }
+.music-player.playing .music-ico-pause { display: block; }
+.music-info { min-width: 0; flex: 1; }
+.music-title {
+  font-size: 11px; letter-spacing: .04em; color: var(--ink);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.music-bar { display: flex; align-items: center; gap: 6px; margin-top: 5px; }
+#music-progress, .music-vol {
+  height: 3px; border-radius: 3px; outline: none; cursor: pointer;
+  appearance: none; -webkit-appearance: none;
+  background: linear-gradient(90deg, #C2416B 0%, #E574A6 var(--mp, 0%), rgba(146, 176, 212, .40) var(--mp, 0%));
+}
+#music-progress { flex: 1; min-width: 50px; }
+.music-vol { width: 46px; flex: 0 0 auto; }
+#music-progress::-webkit-slider-thumb, .music-vol::-webkit-slider-thumb {
+  width: 9px; height: 9px; border-radius: 50%;
+  background: #C2416B; -webkit-appearance: none;
+  box-shadow: 0 1px 4px rgba(194, 65, 107, .5);
+}
+#music-progress::-moz-range-thumb, .music-vol::-moz-range-thumb {
+  width: 9px; height: 9px; border: 0; border-radius: 50%; background: #C2416B;
+}
+.music-time {
+  font-size: 9px; color: #8A8298; white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.music-mini {
+  flex: 0 0 auto; width: 22px; height: 22px; border: 0; border-radius: 50%;
+  background: transparent; color: var(--ink-dim);
+  cursor: pointer; font-size: 13px; line-height: 1;
+  display: flex; align-items: center; justify-content: center;
+}
+.music-mini.on { color: #C2416B; background: rgba(224, 101, 155, .16); }
+
+/* 设置面板：音乐区 */
+.v176-val {
+  flex: 1; text-align: right; font-size: 10.5px; color: #B03A6B;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.v176-check {
+  display: flex; align-items: center; gap: 7px;
+  margin: 8px 0 2px; font-size: 10.5px; color: var(--ink-dim); cursor: pointer;
+}
+.v176-check input { accent-color: #C2416B; }
+
+@media (max-width: 720px) {
+  .music-player {
+    left: 10px; bottom: 10px; gap: 6px; padding: 5px 8px 5px 5px;
+    width: auto; max-width: calc(100vw - 138px);
+  }
+  .music-play { width: 32px; height: 32px; }
+  .music-title { font-size: 10px; }
+  .music-mini { width: 18px; height: 18px; font-size: 11px; }
+  .music-vol, .music-time { display: none; }
+  #music-progress { min-width: 36px; }
+}
+
 </style>
 </head>
 <body>
@@ -572,6 +669,25 @@ body.introing .toast { opacity: 0 !important; pointer-events: none !important; }
   <button class="v176-pill" id="v176-scatter" type="button">散开</button>
 </div>
 
+<!-- 背景音乐：仿酷狗的圆形播放键 + 进度条 -->
+<div class="music-player" id="music-player" title="Jingle Bells">
+  <button class="music-play" id="music-play" type="button" aria-label="播放音乐" title="播放音乐 (P)">
+    <span class="music-disc"></span>
+    <span class="music-ico-play"></span>
+    <span class="music-ico-pause"></span>
+  </button>
+  <div class="music-info">
+    <div class="music-title" id="music-title">Jingle Bells</div>
+    <div class="music-bar">
+      <input type="range" id="music-progress" min="0" max="1000" value="0" aria-label="播放进度" />
+      <span class="music-time" id="music-time">0:00 / 0:00</span>
+    </div>
+  </div>
+  <button class="music-mini" id="music-loop" type="button" title="循环播放">↻</button>
+  <button class="music-mini" id="music-change" type="button" title="更换歌曲">♫</button>
+  <input type="range" id="music-volume2" class="music-vol" min="0" max="100" value="65" title="音量" aria-label="音量" />
+</div>
+
 <!-- 开场跳过 -->
 <button class="intro-skip" id="intro-skip" type="button">跳过开场 ✕</button>
 
@@ -595,6 +711,16 @@ body.introing .toast { opacity: 0 !important; pointer-events: none !important; }
   <div class="v176-row"><span>粒子亮度</span><input type="range" id="v176-bright" min="40" max="180" value="100" /></div>
   <div class="v176-row"><span>飘雪强度</span><input type="range" id="v176-ribbon" min="0" max="150" value="100" /></div>
 
+  <div class="v176-sub">背景音乐</div>
+  <div class="v176-row"><span>当前</span><span class="v176-val" id="music-name">Jingle Bells</span></div>
+  <div class="v176-row"><span>音量</span><input type="range" id="music-volume" min="0" max="100" value="65" /></div>
+  <label class="v176-check"><input type="checkbox" id="music-loop-chk" checked /> 循环播放</label>
+  <div class="v176-actions">
+    <button class="v176-btn" id="btn-music-upload" type="button">上传歌曲</button>
+    <button class="v176-btn" id="btn-music-reset" type="button">恢复默认</button>
+  </div>
+  <div class="share-note">默认曲 Jingle Bells（Kevin MacLeod · CC BY 3.0）。支持 mp3 / wav / ogg / m4a / aac / flac / webm 等，默认按 mp3 处理；上传的歌曲只保存在本机浏览器，刷新后仍在。</div>
+
   <div class="v176-sub">圣诞回忆 · 20 个礼物</div>
   <div class="v176-actions">
     <button class="v176-btn" id="btn-upload" type="button">上传照片</button>
@@ -609,7 +735,7 @@ body.introing .toast { opacity: 0 !important; pointer-events: none !important; }
   <div class="share-note">默认文字已写进线上仓库，打开网址就能看到。自己改的祝福可点「生成分享链接」，发给别人或换设备打开即可还原；照片仍只存在本机浏览器。</div>
 
   <div class="v176-hint">
-    SPACE 聚合 · Z 散开 · X 重播开场 · H 隐藏界面 · M 管理照片<br />也可把照片直接拖进画面
+    SPACE 聚合 · Z 散开 · X 重播开场 · P 播放/暂停音乐 · H 隐藏界面 · M 管理照片<br />也可把照片直接拖进画面
   </div>
 </div>
 
@@ -648,6 +774,7 @@ body.introing .toast { opacity: 0 !important; pointer-events: none !important; }
 </div>
 
 <input type="file" id="file-input" accept="image/*" style="display:none" />
+<input type="file" id="music-input" accept=".mp3,audio/mpeg,.wav,.ogg,.oga,.opus,.m4a,.aac,.flac,.webm,.mp4,.wma,.aiff,.aif,audio/*" style="display:none" />
 <div class="toast" id="toast"></div>
 
 <script>
@@ -2277,6 +2404,12 @@ body.introing .toast { opacity: 0 !important; pointer-events: none !important; }
   var current = null;
   var hover = null;
 
+  /* 手势选中：当前聚焦的礼物序号、是否绘制选中光环、树态下排队的意图 */
+  var cursor = 0;
+  var gestureActive = false;
+  var pendingGesture = null;
+  var gestureHoldUntil = 0;   // 手势切换/开照片后短暂保持礼物可见，避免闪一下
+
   /* ---------- 颜色工具 ---------- */
   function shade(hex, k) {
     var c = A.rgb(hex);
@@ -2637,6 +2770,32 @@ body.introing .toast { opacity: 0 !important; pointer-events: none !important; }
 
     var rv = b.reveal;
     if (rv <= 0.004) return;
+
+    /* 手势选中的礼物：淡玫红虚线光环 + 序号，让「切换下一个礼物盒」看得见 */
+    if (gestureActive && boxes[cursor] === b && rv > 0.3) {
+      ctx.save();
+      ctx.globalAlpha = A.clamp(rv, 0, 1);
+      var ringY = sy - bh * 0.5, rx = hw * 1.68, ry = bh * 1.38;
+      /* 先铺一圈白色外发光，密集雪花背景上也能看清 */
+      ctx.strokeStyle = 'rgba(255,255,255,0.92)';
+      ctx.lineWidth = 4.5;
+      ctx.beginPath(); ctx.ellipse(sx, ringY, rx, ry, 0, 0, TAU); ctx.stroke();
+      ctx.strokeStyle = 'rgba(194,65,107,0.95)';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([5, 4]);
+      ctx.beginPath(); ctx.ellipse(sx, ringY, rx, ry, 0, 0, TAU); ctx.stroke();
+      ctx.setLineDash([]);
+      /* 序号胶囊 */
+      var ly = ringY - ry - 12;
+      ctx.fillStyle = 'rgba(194,65,107,0.96)';
+      ctx.beginPath(); ctx.arc(sx, ly, 9, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#FFFFFF';
+      ctx.font = 'bold 10px system-ui, sans-serif';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(String(cursor + 1), sx, ly + 0.5);
+      ctx.restore();
+    }
+
     var hovered = (hover === b && b.state === 'idle');
     var scale = b.pop * (hovered ? 1.09 : 1) * (0.80 + 0.20 * A.easeOut(rv));
     var alpha = A.clamp(rv * 1.2, 0, 1);
@@ -2858,7 +3017,13 @@ body.introing .toast { opacity: 0 !important; pointer-events: none !important; }
 
   /* ---------------- 状态推进 ---------------- */
   function update(dt, t) {
-    var want = (enabled && window.TREE.getProg() > 0.93) ? 1 : 0;
+    var prog = window.TREE.getProg();
+    /* 树态下触发的手势，等散开动画基本到位再兑现，避免照片从不可见的盒子弹出 */
+    if (pendingGesture && prog > 0.94) {
+      var pg = pendingGesture; pendingGesture = null;
+      if (pg.action === 'open') openSelected();
+    }
+    var want = ((enabled || performance.now() < gestureHoldUntil) && prog > 0.93) ? 1 : 0;
     for (var i = 0; i < boxes.length; i++) {
       var b = boxes[i];
       if (want) {
@@ -3056,6 +3221,59 @@ body.introing .toast { opacity: 0 !important; pointer-events: none !important; }
     current = null; b.state = 'closing'; b.anim = 0;
   };
   GIFTS.isBusy = function () { return !!current; };
+
+  /* ---------------- 手势操控：切换礼物 / 打开礼盒里的照片 ---------------- */
+  function ensureScatter() {
+    if (window.TREE && window.TREE.getProg() < 0.9) {
+      if (window.__TREE__) window.__TREE__.setMode('SCATTER');
+      return false;
+    }
+    return true;
+  }
+  function clearOpened() {
+    if (window.PHOTOS && window.PHOTOS.isOpen && window.PHOTOS.isOpen()) window.PHOTOS.hide();
+    if (current) GIFTS.closeCurrent();
+    /* 照片视图关闭会让 uiFrame 把 enabled 置 false 一帧，礼物会闪一下；
+       手势操作期间强制保持 reveal，让选中光环与礼物连续可见 */
+    gestureHoldUntil = performance.now() + 1600;
+  }
+  function openSelected() {
+    var b = boxes[cursor];
+    clearOpened();
+    /* 目标盒可能正处于 closing，直接复位以便立刻重新打开 */
+    b.state = 'idle'; b.anim = 0; b.open = 0;
+    b.photoUp = false; b.burstDone = false;
+    b.reveal = 1; b.wait = b.delay + 1;
+    GIFTS.open(b);
+    return {
+      index: cursor, slot: b.slot, pending: false,
+      hasPhoto: !!(window.PHOTOS && window.PHOTOS.has && window.PHOTOS.has(b.slot))
+    };
+  }
+  /* 手掌向右挥 → 下一个礼物；向左挥 → 上一个（只切换选中，不打开） */
+  GIFTS.gestureMove = function (dir) {
+    var d = dir > 0 ? 1 : -1;
+    cursor = (cursor + d + COUNT) % COUNT;
+    gestureActive = true;
+    var b = boxes[cursor];
+    hover = b;
+    clearOpened();
+    if (!ensureScatter()) pendingGesture = { action: 'move' };
+    return { index: cursor, slot: b.slot, dir: d, pending: !!pendingGesture };
+  };
+  /* 两指并拢 → 打开当前选中的礼盒，照片从盒中升起 */
+  GIFTS.gestureOpen = function () {
+    gestureActive = true;
+    var b = boxes[cursor];
+    hover = b;
+    if (!ensureScatter()) {
+      pendingGesture = { action: 'open' };
+      return { index: cursor, slot: b.slot, pending: true };
+    }
+    return openSelected();
+  };
+  GIFTS.gestureCursor = function () { return cursor; };
+  GIFTS.setGestureActive = function (v) { gestureActive = !!v; };
   GIFTS.reset = function () {
     current = null; hover = null; burst.length = 0;
     for (var i = 0; i < boxes.length; i++) {
@@ -3473,9 +3691,11 @@ body.introing .toast { opacity: 0 !important; pointer-events: none !important; }
 /* ===== src/gesture.js ===== */
 /* ==========================================================================
    gesture.js — MediaPipe 手势操控（本地依赖优先，失败自动降级 / 自愈）
-   张掌 → 散开星辰 · 握拳 → 聚合成树 · 捏合 → 重播
+   握拳 → 聚合 · 张掌 → 散开 · 双指并拢 → 打开礼盒照片
+   手掌右挥 → 下一个礼物（左挥上一个）· 捏合 → 重播
    v27 修复：隐藏 video 停止解码、detect 异常被静默吞掉、重复 rAF 链、
    开场期间意图被丢弃、判定阈值过严、预览双重镜像、GPU delegate 不稳。
+   v28 参照视频姿势：新增双指并拢与挥手切换，握拳仍为聚合手势。
    ========================================================================== */
 (function () {
   'use strict';
@@ -3492,6 +3712,7 @@ body.introing .toast { opacity: 0 !important; pointer-events: none !important; }
   var pendingMode = null, pendingLabel = '';
   var diag = { camera: false, model: '', frames: 0, hands: 0, errors: 0 };
   var lastKind = '';
+  var swipeHist = [], swipeCool = 0, swipeSuppressUntil = 0, lastSwipe = 0, twoCool = 0;
 
   function say(msg, ms) {
     if (!el.toast) return;
@@ -3526,7 +3747,8 @@ body.introing .toast { opacity: 0 !important; pointer-events: none !important; }
         }
         g.stroke();
         g.fillStyle = previewKind === 'open' ? '#7CFFB2' :
-          (previewKind === 'fist' ? '#FFD67C' : '#FF9FC8');
+          (previewKind === 'fist' ? '#FFD67C' :
+            (previewKind === 'two' ? '#9FD8FF' : '#FF9FC8'));
         for (var j = 0; j < previewLM.length; j++) {
           g.beginPath();
           g.arc(previewLM[j].x * W, previewLM[j].y * H, j % 4 === 0 ? 3.2 : 2, 0, Math.PI * 2);
@@ -3546,7 +3768,8 @@ body.introing .toast { opacity: 0 !important; pointer-events: none !important; }
       else if (performance.now() - lastSeen > 900) label = '未检测到手 · 把手放进画面';
       else label = previewKind === 'open' ? '张开手掌 → 散开' :
         (previewKind === 'fist' ? '握拳 → 聚合' :
-          (previewKind === 'pinch' ? '捏合 → 重播' : '调整手势…'));
+          (previewKind === 'two' ? '双指并拢 → 开照片' :
+            (previewKind === 'pinch' ? '捏合 → 重播' : '调整手势…')));
       var head = state === 'live' ? '● ' : (state === 'loading' ? '… ' : '○ ');
       g.fillText(head + label + '  (' + previewOpen.toFixed(2) + ')', W / 2, H - 11);
       g.restore();
@@ -3691,7 +3914,7 @@ body.introing .toast { opacity: 0 !important; pointer-events: none !important; }
       state = 'live';
       el.btn.classList.add('gesture-on');
       el.preview.classList.add('gesture-live');
-      say('手势已开启：张掌散开 · 握拳聚合 · 捏合重播', 4200);
+      say('手势已开启：握拳聚合 · 张掌散开 · 双指并拢开照片 · 右挥切礼物', 4600);
       loop();
     }).catch(function (e) {
       console.warn('[gesture] init failed', e);
@@ -3712,27 +3935,58 @@ body.introing .toast { opacity: 0 !important; pointer-events: none !important; }
     requestAnimationFrame(tick);
   }
 
-  /* 分析手部关键点 → {ext 平均伸展, extended 伸指数, pinch 捏合距, want 意图}
-     用「手掌尺寸」归一化，手离镜头远近不影响判定；带轻微滞回防止抖动。 */
+  /* 分析手部关键点 → {ext 平均伸展, extended 伸指数, pinch 捏合距,
+     twoGap 食中指间距, want 意图}
+     用「手掌尺寸」归一化，手离镜头远近不影响判定；带轻微滞回防止抖动。
+     v28 参照视频的手势姿势：握拳聚合、双指并拢开照片、张掌散开。 */
   function analyze(lm) {
     var wrist = lm[0], thumb = lm[4];
     var palm = Math.max(0.02, Math.hypot(lm[9].x - wrist.x, lm[9].y - wrist.y));
-    var tips = [8, 12, 16, 20], ext = 0, extended = 0;
+    var tips = [8, 12, 16, 20], ext = 0, extended = 0, ds = [];
     for (var ti = 0; ti < tips.length; ti++) {
       var d = Math.hypot(lm[tips[ti]].x - wrist.x, lm[tips[ti]].y - wrist.y) / palm;
-      ext += d;
+      ds.push(d); ext += d;
       if (d > 1.45) extended++;
     }
     ext /= 4;
     var pinch = Math.hypot(thumb.x - lm[8].x, thumb.y - lm[8].y) / palm;
+    /* 双指并拢：食指(8)与中指(12)同时伸直且指尖靠拢，无名指/小指收起，
+       拇指不贴食指（与捏合区分），也不会把四指张开的张掌误判进来 */
+    var twoGap = Math.hypot(lm[8].x - lm[12].x, lm[8].y - lm[12].y) / palm;
+    var twoUp = ds[0] > 1.58 && ds[1] > 1.58;
+    var othersBent = ds[2] < 1.52 && ds[3] < 1.52;
     var hyst = (lastKind === 'open' || lastKind === 'fist') ? 0.09 : 0;
-    /* 优先级：握拳 > 捏合 > 张掌 */
+    /* 优先级：握拳 > 双指并拢 > 捏合 > 张掌 */
     var want = 0, kind = '';
-    if (ext < 1.40 + hyst && extended <= 2) { want = -1; kind = 'fist'; }
+    /* 握拳必须四指都收起：只用平均伸展度会把「双指伸直 + 两指弯曲」误吞成握拳 */
+    var allBent = ds[0] < 1.45 && ds[1] < 1.45 && ds[2] < 1.45 && ds[3] < 1.45;
+    if (allBent && ext < 1.45 + hyst) { want = -1; kind = 'fist'; }
+    else if (twoUp && othersBent && twoGap < 0.50 && pinch > 0.62) { want = 3; kind = 'two'; }
     else if (pinch < 0.46 && extended >= 2 && ext > 1.32) { want = 2; kind = 'pinch'; }
     else if (ext > 1.58 - hyst && extended >= 2) { want = 1; kind = 'open'; }
     lastKind = kind;
-    return { ext: ext, extended: extended, pinch: pinch, want: want, kind: kind };
+    return { ext: ext, extended: extended, pinch: pinch, twoGap: twoGap, want: want, kind: kind };
+  }
+
+  /* 手掌平移 → 切换礼物：保留最近 650ms 轨迹，要求水平位移明显且远大于垂直位移。
+     前置摄像头原始帧没有镜像，而预览小窗用了 scaleX(-1)，
+     所以「屏幕上向右」对应原始帧 x 减小，这里统一换算成屏幕方向。 */
+  function trackSwipe(lm, now) {
+    var cx = (lm[0].x + lm[9].x) / 2;
+    var cy = (lm[0].y + lm[9].y) / 2;
+    swipeHist.push({ x: cx, y: cy, t: now });
+    while (swipeHist.length && now - swipeHist[0].t > 650) swipeHist.shift();
+    if (swipeHist.length < 4) return 0;
+    var a = swipeHist[0], b = swipeHist[swipeHist.length - 1];
+    if (b.t - a.t < 120) return 0;
+    var dx = b.x - a.x, dy = b.y - a.y;
+    if (Math.abs(dx) < 0.14 || Math.abs(dx) < Math.abs(dy) * 1.5) return 0;
+    if (now - swipeCool < 950) return 0;
+    swipeCool = now;
+    swipeSuppressUntil = now + 600;
+    swipeHist.length = 0;
+    lastSwipe = -dx > 0 ? 1 : -1;   // 1 = 屏幕向右（下一个），-1 = 向左（上一个）
+    return lastSwipe;
   }
 
   function isIntro() {
@@ -3749,6 +4003,8 @@ body.introing .toast { opacity: 0 !important; pointer-events: none !important; }
   }
 
   function applyWant(want, kind, now) {
+    /* 挥手切换礼物后的短时间内不再判定手型，避免移动中张掌误触发散开 */
+    if (now < swipeSuppressUntil) { stableCount = 0; return; }
     if (want === 2) {
       if (now <= pinchCool) return;
       pinchCool = now + 2600;
@@ -3761,6 +4017,14 @@ body.introing .toast { opacity: 0 !important; pointer-events: none !important; }
       if (++stableCount === 2) {
         if (want === 1) commit('SCATTER', '张开手掌 · 星河散开');
         else if (want === -1) commit('TREE', '握拳 · 星辰聚合');
+        else if (want === 3 && now > twoCool) {
+          twoCool = now + 2600;
+          if (window.GIFTS && window.GIFTS.gestureOpen) {
+            var r = window.GIFTS.gestureOpen();
+            say('双指并拢 · 打开第 ' + (r.index + 1) + ' 个礼物的照片' +
+              (r.pending ? '（散开中…）' : ''), 2600);
+          }
+        }
       }
     } else { stableMode = want; stableCount = 1; }
   }
@@ -3815,6 +4079,13 @@ body.introing .toast { opacity: 0 !important; pointer-events: none !important; }
     var middle = lm[12];
     if (window.__PARALLAX__) window.__PARALLAX__(1 - (lm[0].x + middle.x) / 2, (lm[0].y + middle.y) / 2);
 
+    /* 手掌向右挥 → 下一个礼物，向左挥 → 上一个；命中后短暂抑制手型意图 */
+    var sw = trackSwipe(lm, now);
+    if (sw && window.GIFTS && window.GIFTS.gestureMove) {
+      var gm = window.GIFTS.gestureMove(sw);
+      say((sw > 0 ? '向右' : '向左') + ' · 第 ' + (gm.index + 1) + ' / 20 个礼物', 2200);
+    }
+
     var r = analyze(lm);
     previewOpen = r.ext;
     previewKind = r.kind || (r.ext > 1.5 ? 'open?' : (r.ext < 1.45 ? 'fist?' : ''));
@@ -3848,7 +4119,9 @@ body.introing .toast { opacity: 0 !important; pointer-events: none !important; }
       frames: diag.frames, hands: diag.hands, errors: diag.errors,
       detectErrors: detectErrors, lastError: lastError,
       loopRunning: !!loop._running, rebuilding: rebuilding,
-      pendingMode: pendingMode
+      pendingMode: pendingMode,
+      lastSwipe: lastSwipe, swipeHist: swipeHist.length,
+      cursor: window.GIFTS && window.GIFTS.gestureCursor ? window.GIFTS.gestureCursor() : -1
     };
   };
   /* 调试：合成关键点验证识别判定与场景切换 */
@@ -3859,9 +4132,328 @@ body.introing .toast { opacity: 0 !important; pointer-events: none !important; }
     lastSeen = performance.now();
     for (var i = 0; i < (times || 2); i++) applyWant(r.want, r.kind, performance.now() + i);
     return {
-      ext: r.ext, extended: r.extended, pinch: r.pinch, kind: r.kind, want: r.want,
+      ext: r.ext, extended: r.extended, pinch: r.pinch, twoGap: r.twoGap,
+      kind: r.kind, want: r.want,
       mode: window.__TREE__ ? window.__TREE__.getMode() : ''
     };
+  };
+  /* 调试：合成一段手掌位移，走与真实帧相同的挥手判定 */
+  GESTURE.feedSwipe = function (screenDir) {
+    var now = performance.now();
+    swipeCool = 0; swipeHist.length = 0;
+    var rawDir = -screenDir;           // 屏幕右 = 原始帧 x 减小
+    for (var i = 0; i < 5; i++) {
+      swipeHist.push({ x: 0.5 + rawDir * 0.05 * i, y: 0.5, t: now - 400 + i * 100 });
+    }
+    var fake = { 0: { x: 0.5 + rawDir * 0.2, y: 0.5 }, 9: { x: 0.5 + rawDir * 0.2, y: 0.5 } };
+    var d = trackSwipe(fake, now);
+    if (d && window.GIFTS && window.GIFTS.gestureMove) {
+      var r = window.GIFTS.gestureMove(d);
+      return { dir: d, index: r.index, slot: r.slot };
+    }
+    return { dir: d };
+  };
+})();
+
+/* ===== src/music.js ===== */
+/* ==========================================================================
+   music.js — 背景音乐（仿酷狗播放键）+ 自定义歌曲替换
+   默认曲 Jingle Bells（MP3，随仓库打包，离线可播）；上传的歌曲只存本机浏览器。
+   ========================================================================== */
+(function () {
+  'use strict';
+
+  var MUSIC = window.MUSIC = window.__MUSIC__ = {};
+  var DEFAULT_URL = './assets/jingle-bells.mp3';
+  var DEFAULT_NAME = 'Jingle Bells';
+  var WANT_KEY = 'xmas-music-want-v1';
+  var VOL_KEY = 'xmas-music-vol-v1';
+  var LOOP_KEY = 'xmas-music-loop-v1';
+  var DB_NAME = 'xmas-music-db', STORE = 'track', KEY = 'current';
+
+  /* 上传支持多种格式，mp3 为默认 / 首选 */
+  var EXTS = ['mp3', 'wav', 'ogg', 'oga', 'opus', 'm4a', 'aac', 'flac',
+    'webm', 'mp4', 'wma', 'aiff', 'aif', 'caf', 'mid', 'midi'];
+  var ACCEPT = '.mp3,audio/mpeg,.wav,.ogg,.oga,.opus,.m4a,.aac,.flac,.webm,.mp4,.wma,.aiff,.aif,audio/*';
+
+  var audio = null, el = {}, customUrl = null, customName = '';
+  var dragging = false, wantPlay = false, resumed = false;
+  var volume = 0.65, loop = true;
+
+  function $(id) { return document.getElementById(id); }
+  function toast(msg, ms) {
+    if (window.PHOTOS && window.PHOTOS.toast) window.PHOTOS.toast(msg, ms);
+    else {
+      var n = $('toast');
+      if (n) { n.textContent = msg; n.classList.add('show'); setTimeout(function () { n.classList.remove('show'); }, ms || 3000); }
+    }
+  }
+  function fmt(s) {
+    if (!isFinite(s) || s < 0) s = 0;
+    var m = Math.floor(s / 60), r = Math.floor(s % 60);
+    return m + ':' + (r < 10 ? '0' : '') + r;
+  }
+  function extOf(name) {
+    var m = /\.([a-z0-9]+)$/i.exec(name || '');
+    return m ? m[1].toLowerCase() : '';
+  }
+  function supported(file) {
+    var e = extOf(file.name);
+    if (e && EXTS.indexOf(e) >= 0) return true;
+    return /^audio\//i.test(file.type || '');
+  }
+
+  /* ---------------- 本机 IndexedDB：让自定义歌曲刷新后仍在 ---------------- */
+  function idb(cb) {
+    try {
+      if (!window.indexedDB) return cb(null);
+      var r = indexedDB.open(DB_NAME, 1);
+      r.onupgradeneeded = function () {
+        if (!r.result.objectStoreNames.contains(STORE)) r.result.createObjectStore(STORE);
+      };
+      r.onsuccess = function () { cb(r.result); };
+      r.onerror = function () { cb(null); };
+    } catch (e) { cb(null); }
+  }
+  function saveTrack(file) {
+    idb(function (db) {
+      if (!db) return;
+      try {
+        var tx = db.transaction(STORE, 'readwrite');
+        tx.objectStore(STORE).put({ blob: file, name: file.name, type: file.type }, KEY);
+      } catch (e) { }
+    });
+  }
+  function loadTrack(cb) {
+    idb(function (db) {
+      if (!db) return cb(null);
+      try {
+        var rq = db.transaction(STORE, 'readonly').objectStore(STORE).get(KEY);
+        rq.onsuccess = function () { cb(rq.result || null); };
+        rq.onerror = function () { cb(null); };
+      } catch (e) { cb(null); }
+    });
+  }
+  function clearTrack(cb) {
+    idb(function (db) {
+      if (db) {
+        try { db.transaction(STORE, 'readwrite').objectStore(STORE)['delete'](KEY); } catch (e) { }
+      }
+      if (cb) cb();
+    });
+  }
+
+  /* ---------------- 播放控制 ---------------- */
+  /* 只有用户主动 play/pause 才写播放意愿；初始化时的 syncPlayBtn 不能覆盖，
+     否则刷新后「继续播放」的标记会被立刻清成 0 */
+  function markWant(v) {
+    wantPlay = !!v;
+    try { localStorage.setItem(WANT_KEY, v ? '1' : '0'); } catch (e) { }
+  }
+  function syncPlayBtn() {
+    if (!el.player || !el.play) return;
+    var playing = !!(audio && !audio.paused && !audio.ended);
+    el.player.classList.toggle('playing', playing);
+    el.play.setAttribute('aria-label', playing ? '暂停音乐' : '播放音乐');
+    el.play.title = playing ? '暂停音乐 (P)' : '播放音乐 (P)';
+  }
+  function updateProgress() {
+    if (!el.progress || !audio) return;
+    var d = audio.duration;
+    if (!dragging) {
+      el.progress.value = (isFinite(d) && d > 0) ? Math.round(audio.currentTime / d * 1000) : 0;
+    }
+    if (el.time) el.time.textContent = fmt(audio.currentTime) + ' / ' + (isFinite(d) ? fmt(d) : '0:00');
+    var pct = (+el.progress.value || 0) / 10;
+    el.progress.style.setProperty('--mp', pct.toFixed(2) + '%');
+  }
+  function play() {
+    if (!audio) return Promise.resolve(false);
+    markWant(true);
+    var p = audio.play();
+    if (p && p.then) {
+      return p.then(function () { syncPlayBtn(); return true; })
+        .catch(function () {
+          toast('浏览器阻止了自动播放，请再点一次播放键', 3200);
+          syncPlayBtn(); return false;
+        });
+    }
+    syncPlayBtn(); return Promise.resolve(true);
+  }
+  function pause() {
+    if (audio) audio.pause();
+    markWant(false);
+    syncPlayBtn();
+  }
+  function toggle() { return (audio && !audio.paused) ? (pause(), false) : play(); }
+
+  function setVolume(v) {
+    volume = Math.max(0, Math.min(1, +v || 0));
+    if (audio) audio.volume = volume;
+    try { localStorage.setItem(VOL_KEY, String(volume)); } catch (e) { }
+    if (el.vol) el.vol.value = Math.round(volume * 100);
+    if (el.vol2) el.vol2.value = Math.round(volume * 100);
+  }
+  function setLoop(v) {
+    loop = !!v;
+    if (audio) audio.loop = loop;
+    try { localStorage.setItem(LOOP_KEY, loop ? '1' : '0'); } catch (e) { }
+    if (el.loop) el.loop.classList.toggle('on', loop);
+    if (el.loopChk) el.loopChk.checked = loop;
+  }
+  function seek(v) {
+    if (!audio || !isFinite(audio.duration) || audio.duration <= 0) return;
+    audio.currentTime = Math.max(0, Math.min(audio.duration, +v) / 1000 * audio.duration);
+    updateProgress();
+  }
+
+  /* ---------------- 切换音源 ---------------- */
+  function setName(name) {
+    if (el.title) el.title.textContent = name || DEFAULT_NAME;
+    if (el.name) el.name.textContent = name || DEFAULT_NAME;
+    if (el.player) el.player.title = name || DEFAULT_NAME;
+  }
+  function applySrc(url, name, keepPlaying) {
+    if (!audio) return;
+    var was = keepPlaying !== undefined ? keepPlaying : (!audio.paused);
+    audio.pause();
+    if (customUrl && customUrl !== url) { try { URL.revokeObjectURL(customUrl); } catch (e) { } }
+    customUrl = url && url.indexOf('blob:') === 0 ? url : null;
+    customName = name || DEFAULT_NAME;
+    audio.src = url;
+    audio.load();
+    setName(customName);
+    updateProgress();
+    if (was) play(); else syncPlayBtn();
+  }
+  function useDefault(quiet) {
+    clearTrack(function () {
+      applySrc(DEFAULT_URL, DEFAULT_NAME, false);
+      if (!quiet) toast('已恢复默认曲 · Jingle Bells', 2600);
+    });
+  }
+  function useFile(file) {
+    if (!file) return false;
+    if (!supported(file)) {
+      toast('不支持的音频格式，请选 mp3 / wav / ogg / m4a / aac / flac 等', 4200);
+      return false;
+    }
+    if (file.size > 60 * 1024 * 1024) {
+      toast('歌曲太大（上限 60MB），请换一个小一点的文件', 3800);
+      return false;
+    }
+    var name = (file.name || '自定义歌曲').replace(/\.[a-z0-9]+$/i, '');
+    var url = URL.createObjectURL(file);
+    applySrc(url, name, true);
+    saveTrack(file);
+    toast('已换成「' + name + '」· ' + (extOf(file.name).toUpperCase() || '音频') + '，保存在本机', 3400);
+    return true;
+  }
+
+  /* ---------------- 对外 API ---------------- */
+  MUSIC.play = play;
+  MUSIC.pause = pause;
+  MUSIC.toggle = toggle;
+  MUSIC.seek = seek;
+  MUSIC.setVolume = setVolume;
+  MUSIC.setLoop = setLoop;
+  MUSIC.useDefault = useDefault;
+  MUSIC.useFile = useFile;
+  MUSIC.getName = function () { return customName || DEFAULT_NAME; };
+  MUSIC.diag = function () {
+    return {
+      src: audio ? audio.src : '', name: customName || DEFAULT_NAME,
+      paused: audio ? audio.paused : true,
+      currentTime: audio ? +audio.currentTime.toFixed(2) : 0,
+      duration: audio && isFinite(audio.duration) ? +audio.duration.toFixed(2) : 0,
+      volume: volume, loop: loop, wantPlay: wantPlay,
+      custom: !!customUrl, readyState: audio ? audio.readyState : 0
+    };
+  };
+
+  /* ---------------- 初始化 ---------------- */
+  MUSIC.init = function () {
+    el.player = $('music-player');
+    el.play = $('music-play');
+    el.title = $('music-title');
+    el.time = $('music-time');
+    el.progress = $('music-progress');
+    el.loop = $('music-loop');
+    el.change = $('music-change');
+    el.name = $('music-name');
+    el.vol = $('music-volume');
+    el.vol2 = $('music-volume2');
+    el.loopChk = $('music-loop-chk');
+    el.input = $('music-input');
+    if (!el.play) return;
+
+    audio = new Audio();
+    audio.preload = 'metadata';
+    audio.src = DEFAULT_URL;
+    audio.volume = volume;
+    audio.loop = loop;
+    setName(DEFAULT_NAME);
+
+    try {
+      var v = parseFloat(localStorage.getItem(VOL_KEY));
+      if (isFinite(v)) volume = Math.max(0, Math.min(1, v));
+      loop = localStorage.getItem(LOOP_KEY) !== '0';
+      wantPlay = localStorage.getItem(WANT_KEY) === '1';
+    } catch (e) { }
+    setVolume(volume); setLoop(loop);
+    audio.volume = volume; audio.loop = loop;
+
+    audio.addEventListener('loadedmetadata', updateProgress);
+    audio.addEventListener('durationchange', updateProgress);
+    audio.addEventListener('timeupdate', updateProgress);
+    audio.addEventListener('play', syncPlayBtn);
+    audio.addEventListener('pause', syncPlayBtn);
+    audio.addEventListener('ended', function () { syncPlayBtn(); });
+    audio.addEventListener('error', function () {
+      toast('音频加载失败，可在设置里重新上传歌曲', 3600);
+    });
+
+    el.play.onclick = function () { toggle(); };
+    if (el.change) el.change.onclick = function () { el.input.click(); };
+    if (el.loop) el.loop.onclick = function () { setLoop(!loop); toast(loop ? '已开启循环播放' : '已关闭循环播放', 1800); };
+    if (el.loopChk) el.loopChk.onchange = function () { setLoop(this.checked); };
+    if (el.vol) el.vol.oninput = function () { setVolume(this.value / 100); };
+    if (el.vol2) el.vol2.oninput = function () { setVolume(this.value / 100); };
+
+    if (el.progress) {
+      el.progress.addEventListener('pointerdown', function () { dragging = true; });
+      el.progress.addEventListener('input', function () { seek(this.value); });
+      var end = function () { dragging = false; updateProgress(); };
+      el.progress.addEventListener('pointerup', end);
+      el.progress.addEventListener('change', end);
+      el.progress.addEventListener('pointercancel', end);
+    }
+    if (el.input) el.input.onchange = function () {
+      if (this.files && this.files[0]) useFile(this.files[0]);
+      this.value = '';
+    };
+    var up = $('btn-music-upload');
+    if (up) up.onclick = function () { el.input.click(); };
+    var rs = $('btn-music-reset');
+    if (rs) rs.onclick = function () { useDefault(); };
+
+    /* 刷新后恢复自定义歌曲（不自动播，等首次交互再续播，符合浏览器自动播放策略） */
+    loadTrack(function (rec) {
+      if (rec && rec.blob) applySrc(URL.createObjectURL(rec.blob), (rec.name || '自定义歌曲').replace(/\.[a-z0-9]+$/i, ''), false);
+    });
+
+    var resume = function () {
+      if (resumed) return;
+      resumed = true;
+      if (wantPlay) play();
+      document.removeEventListener('pointerdown', resume);
+      document.removeEventListener('keydown', resume);
+    };
+    document.addEventListener('pointerdown', resume);
+    document.addEventListener('keydown', resume);
+
+    syncPlayBtn();
+    updateProgress();
   };
 })();
 
@@ -3991,6 +4583,7 @@ body.introing .toast { opacity: 0 !important; pointer-events: none !important; }
     else if (k === 'x') T.replay();
     else if (k === 'h') document.body.classList.toggle('v176-hidden');
     else if (k === 'm') window.PHOTOS && window.PHOTOS.openManage();
+    else if (k === 'p' && window.MUSIC) window.MUSIC.toggle();
     else if (k === 'escape' && T.isIntro()) T.skipIntro();
   });
 
@@ -4225,7 +4818,7 @@ body.introing .toast { opacity: 0 !important; pointer-events: none !important; }
 
   /* ---------- 对外 API（保持与原版兼容，手势模块直接复用） ---------- */
   window.__TREE__ = {
-    version: 'v27-share',
+    version: 'v28-music',
     replay: function () { T.replay(); },
     setFontSize: function (v) {
       var s = document.querySelector('.blessing-script');
@@ -4261,6 +4854,7 @@ body.introing .toast { opacity: 0 !important; pointer-events: none !important; }
     initPanel();
     if (window.PHOTOS) window.PHOTOS.init();
     if (window.GESTURE && window.GESTURE.init) window.GESTURE.init();
+    if (window.MUSIC && window.MUSIC.init) window.MUSIC.init();
     syncModeBtn();
     /* 调试：?nointro=1 跳过开场；?intro=0.5 定格开场 */
     var m = /[?&]intro=([\d.]+)/.exec(location.search);

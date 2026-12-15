@@ -280,6 +280,7 @@ body.v176-hidden .v176-mode,
 body.v176-hidden .gift-hint,
 body.v176-hidden .blessing,
 body.v176-hidden .code-card,
+body.v176-hidden .music-player,
 body.v176-hidden .intro-skip { opacity: 0 !important; pointer-events: none !important; }
 
 /* 开场期间收起常规 UI，保留代码卡（视频里代码与树同时出现） */
@@ -504,3 +505,98 @@ body.introing .toast { opacity: 0 !important; pointer-events: none !important; }
 }
 #gesture-preview.gesture-live { border-color: rgba(110, 190, 150, .75); }
 #gesture-preview.gesture-err { border-color: rgba(214, 92, 110, .80); }
+
+/* ---------------- 背景音乐：仿酷狗圆形播放键（v28） ---------------- */
+.music-player {
+  position: fixed; left: 20px; bottom: 20px; z-index: 7;
+  display: flex; align-items: center; gap: 9px;
+  padding: 7px 11px 7px 7px;
+  border: 1px solid var(--line); border-radius: 999px;
+  background: var(--glass);
+  -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+  box-shadow: 0 10px 30px rgba(110, 140, 180, .22);
+  width: 330px; max-width: calc(100vw - 40px);
+  transition: opacity .5s ease;
+}
+.music-play {
+  position: relative; flex: 0 0 auto;
+  width: 38px; height: 38px; border: 0; border-radius: 50%;
+  background: linear-gradient(135deg, #C2416B, #E574A6);
+  box-shadow: 0 4px 14px rgba(194, 65, 107, .36);
+  cursor: pointer; display: flex; align-items: center; justify-content: center;
+  transition: transform .2s ease, box-shadow .2s ease;
+}
+.music-play:hover { transform: scale(1.07); box-shadow: 0 6px 18px rgba(194, 65, 107, .48); }
+.music-disc {
+  position: absolute; inset: -4px; border-radius: 50%;
+  border: 1px dashed rgba(194, 65, 107, .55);
+  opacity: 0; transition: opacity .3s ease;
+}
+.music-player.playing .music-disc { opacity: 1; animation: music-spin 6s linear infinite; }
+@keyframes music-spin { to { transform: rotate(360deg); } }
+.music-ico-play {
+  width: 0; height: 0; margin-left: 3px;
+  border-left: 11px solid #fff;
+  border-top: 7px solid transparent; border-bottom: 7px solid transparent;
+}
+.music-ico-pause {
+  display: none; width: 11px; height: 13px;
+  border-left: 4px solid #fff; border-right: 4px solid #fff;
+}
+.music-player.playing .music-ico-play { display: none; }
+.music-player.playing .music-ico-pause { display: block; }
+.music-info { min-width: 0; flex: 1; }
+.music-title {
+  font-size: 11px; letter-spacing: .04em; color: var(--ink);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.music-bar { display: flex; align-items: center; gap: 6px; margin-top: 5px; }
+#music-progress, .music-vol {
+  height: 3px; border-radius: 3px; outline: none; cursor: pointer;
+  appearance: none; -webkit-appearance: none;
+  background: linear-gradient(90deg, #C2416B 0%, #E574A6 var(--mp, 0%), rgba(146, 176, 212, .40) var(--mp, 0%));
+}
+#music-progress { flex: 1; min-width: 50px; }
+.music-vol { width: 46px; flex: 0 0 auto; }
+#music-progress::-webkit-slider-thumb, .music-vol::-webkit-slider-thumb {
+  width: 9px; height: 9px; border-radius: 50%;
+  background: #C2416B; -webkit-appearance: none;
+  box-shadow: 0 1px 4px rgba(194, 65, 107, .5);
+}
+#music-progress::-moz-range-thumb, .music-vol::-moz-range-thumb {
+  width: 9px; height: 9px; border: 0; border-radius: 50%; background: #C2416B;
+}
+.music-time {
+  font-size: 9px; color: #8A8298; white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.music-mini {
+  flex: 0 0 auto; width: 22px; height: 22px; border: 0; border-radius: 50%;
+  background: transparent; color: var(--ink-dim);
+  cursor: pointer; font-size: 13px; line-height: 1;
+  display: flex; align-items: center; justify-content: center;
+}
+.music-mini.on { color: #C2416B; background: rgba(224, 101, 155, .16); }
+
+/* 设置面板：音乐区 */
+.v176-val {
+  flex: 1; text-align: right; font-size: 10.5px; color: #B03A6B;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.v176-check {
+  display: flex; align-items: center; gap: 7px;
+  margin: 8px 0 2px; font-size: 10.5px; color: var(--ink-dim); cursor: pointer;
+}
+.v176-check input { accent-color: #C2416B; }
+
+@media (max-width: 720px) {
+  .music-player {
+    left: 10px; bottom: 10px; gap: 6px; padding: 5px 8px 5px 5px;
+    width: auto; max-width: calc(100vw - 138px);
+  }
+  .music-play { width: 32px; height: 32px; }
+  .music-title { font-size: 10px; }
+  .music-mini { width: 18px; height: 18px; font-size: 11px; }
+  .music-vol, .music-time { display: none; }
+  #music-progress { min-width: 36px; }
+}

@@ -28,6 +28,12 @@
   var current = null;
   var hover = null;
 
+  /* 手势选中：当前聚焦的礼物序号、是否绘制选中光环、树态下排队的意图 */
+  var cursor = 0;
+  var gestureActive = false;
+  var pendingGesture = null;
+  var gestureHoldUntil = 0;   // 手势切换/开照片后短暂保持礼物可见，避免闪一下
+
   /* ---------- 颜色工具 ---------- */
   function shade(hex, k) {
     var c = A.rgb(hex);
@@ -388,6 +394,32 @@
 
     var rv = b.reveal;
     if (rv <= 0.004) return;
+
+    /* 手势选中的礼物：淡玫红虚线光环 + 序号，让「切换下一个礼物盒」看得见 */
+    if (gestureActive && boxes[cursor] === b && rv > 0.3) {
+      ctx.save();
+      ctx.globalAlpha = A.clamp(rv, 0, 1);
+      var ringY = sy - bh * 0.5, rx = hw * 1.68, ry = bh * 1.38;
+      /* 先铺一圈白色外发光，密集雪花背景上也能看清 */
+      ctx.strokeStyle = 'rgba(255,255,255,0.92)';
+      ctx.lineWidth = 4.5;
+      ctx.beginPath(); ctx.ellipse(sx, ringY, rx, ry, 0, 0, TAU); ctx.stroke();
+      ctx.strokeStyle = 'rgba(194,65,107,0.95)';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([5, 4]);
+      ctx.beginPath(); ctx.ellipse(sx, ringY, rx, ry, 0, 0, TAU); ctx.stroke();
+      ctx.setLineDash([]);
+      /* 序号胶囊 */
+      var ly = ringY - ry - 12;
+      ctx.fillStyle = 'rgba(194,65,107,0.96)';
+      ctx.beginPath(); ctx.arc(sx, ly, 9, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#FFFFFF';
+      ctx.font = 'bold 10px system-ui, sans-serif';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(String(cursor + 1), sx, ly + 0.5);
+      ctx.restore();
+    }
+
     var hovered = (hover === b && b.state === 'idle');
     var scale = b.pop * (hovered ? 1.09 : 1) * (0.80 + 0.20 * A.easeOut(rv));
     var alpha = A.clamp(rv * 1.2, 0, 1);
@@ -609,7 +641,13 @@
 
   /* ---------------- 状态推进 ---------------- */
   function update(dt, t) {
-    var want = (enabled && window.TREE.getProg() > 0.93) ? 1 : 0;
+    var prog = window.TREE.getProg();
+    /* 树态下触发的手势，等散开动画基本到位再兑现，避免照片从不可见的盒子弹出 */
+    if (pendingGesture && prog > 0.94) {
+      var pg = pendingGesture; pendingGesture = null;
+      if (pg.action === 'open') openSelected();
+    }
+    var want = ((enabled || performance.now() < gestureHoldUntil) && prog > 0.93) ? 1 : 0;
     for (var i = 0; i < boxes.length; i++) {
       var b = boxes[i];
       if (want) {
@@ -807,6 +845,59 @@
     current = null; b.state = 'closing'; b.anim = 0;
   };
   GIFTS.isBusy = function () { return !!current; };
+
+  /* ---------------- 手势操控：切换礼物 / 打开礼盒里的照片 ---------------- */
+  function ensureScatter() {
+    if (window.TREE && window.TREE.getProg() < 0.9) {
+      if (window.__TREE__) window.__TREE__.setMode('SCATTER');
+      return false;
+    }
+    return true;
+  }
+  function clearOpened() {
+    if (window.PHOTOS && window.PHOTOS.isOpen && window.PHOTOS.isOpen()) window.PHOTOS.hide();
+    if (current) GIFTS.closeCurrent();
+    /* 照片视图关闭会让 uiFrame 把 enabled 置 false 一帧，礼物会闪一下；
+       手势操作期间强制保持 reveal，让选中光环与礼物连续可见 */
+    gestureHoldUntil = performance.now() + 1600;
+  }
+  function openSelected() {
+    var b = boxes[cursor];
+    clearOpened();
+    /* 目标盒可能正处于 closing，直接复位以便立刻重新打开 */
+    b.state = 'idle'; b.anim = 0; b.open = 0;
+    b.photoUp = false; b.burstDone = false;
+    b.reveal = 1; b.wait = b.delay + 1;
+    GIFTS.open(b);
+    return {
+      index: cursor, slot: b.slot, pending: false,
+      hasPhoto: !!(window.PHOTOS && window.PHOTOS.has && window.PHOTOS.has(b.slot))
+    };
+  }
+  /* 手掌向右挥 → 下一个礼物；向左挥 → 上一个（只切换选中，不打开） */
+  GIFTS.gestureMove = function (dir) {
+    var d = dir > 0 ? 1 : -1;
+    cursor = (cursor + d + COUNT) % COUNT;
+    gestureActive = true;
+    var b = boxes[cursor];
+    hover = b;
+    clearOpened();
+    if (!ensureScatter()) pendingGesture = { action: 'move' };
+    return { index: cursor, slot: b.slot, dir: d, pending: !!pendingGesture };
+  };
+  /* 两指并拢 → 打开当前选中的礼盒，照片从盒中升起 */
+  GIFTS.gestureOpen = function () {
+    gestureActive = true;
+    var b = boxes[cursor];
+    hover = b;
+    if (!ensureScatter()) {
+      pendingGesture = { action: 'open' };
+      return { index: cursor, slot: b.slot, pending: true };
+    }
+    return openSelected();
+  };
+  GIFTS.gestureCursor = function () { return cursor; };
+  GIFTS.setGestureActive = function (v) { gestureActive = !!v; };
   GIFTS.reset = function () {
     current = null; hover = null; burst.length = 0;
     for (var i = 0; i < boxes.length; i++) {

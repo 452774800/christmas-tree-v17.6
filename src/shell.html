@@ -1,9 +1,10 @@
 <!DOCTYPE html>
-<html lang="zh-CN" data-build="christmas-tree-v27-share">
+<html lang="zh-CN" data-build="christmas-tree-v28-music">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no" />
 <meta name="theme-color" content="#DCE9F8" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 2 L25 17 H7 Z' fill='%23C2416B'/%3E%3Cpath d='M16 10 L28 26 H4 Z' fill='%23E0659B'/%3E%3Crect x='14' y='26' width='4' height='5' fill='%238B5A2B'/%3E%3C/svg%3E" />
 <title>Merry Christmas · 雪地里的粉色星光圣诞树</title>
 <meta name="description" content="一只圣诞礼物开出满天粉色星光，在雪地里长成缠绕缎带的圣诞树；散开成雪，20 只圣诞礼物里藏着你的照片。" />
 <style>
@@ -66,6 +67,25 @@
   <button class="v176-pill" id="v176-scatter" type="button">散开</button>
 </div>
 
+<!-- 背景音乐：仿酷狗的圆形播放键 + 进度条 -->
+<div class="music-player" id="music-player" title="Jingle Bells">
+  <button class="music-play" id="music-play" type="button" aria-label="播放音乐" title="播放音乐 (P)">
+    <span class="music-disc"></span>
+    <span class="music-ico-play"></span>
+    <span class="music-ico-pause"></span>
+  </button>
+  <div class="music-info">
+    <div class="music-title" id="music-title">Jingle Bells</div>
+    <div class="music-bar">
+      <input type="range" id="music-progress" min="0" max="1000" value="0" aria-label="播放进度" />
+      <span class="music-time" id="music-time">0:00 / 0:00</span>
+    </div>
+  </div>
+  <button class="music-mini" id="music-loop" type="button" title="循环播放">↻</button>
+  <button class="music-mini" id="music-change" type="button" title="更换歌曲">♫</button>
+  <input type="range" id="music-volume2" class="music-vol" min="0" max="100" value="65" title="音量" aria-label="音量" />
+</div>
+
 <!-- 开场跳过 -->
 <button class="intro-skip" id="intro-skip" type="button">跳过开场 ✕</button>
 
@@ -89,6 +109,16 @@
   <div class="v176-row"><span>粒子亮度</span><input type="range" id="v176-bright" min="40" max="180" value="100" /></div>
   <div class="v176-row"><span>飘雪强度</span><input type="range" id="v176-ribbon" min="0" max="150" value="100" /></div>
 
+  <div class="v176-sub">背景音乐</div>
+  <div class="v176-row"><span>当前</span><span class="v176-val" id="music-name">Jingle Bells</span></div>
+  <div class="v176-row"><span>音量</span><input type="range" id="music-volume" min="0" max="100" value="65" /></div>
+  <label class="v176-check"><input type="checkbox" id="music-loop-chk" checked /> 循环播放</label>
+  <div class="v176-actions">
+    <button class="v176-btn" id="btn-music-upload" type="button">上传歌曲</button>
+    <button class="v176-btn" id="btn-music-reset" type="button">恢复默认</button>
+  </div>
+  <div class="share-note">默认曲 Jingle Bells（Kevin MacLeod · CC BY 3.0）。支持 mp3 / wav / ogg / m4a / aac / flac / webm 等，默认按 mp3 处理；上传的歌曲只保存在本机浏览器，刷新后仍在。</div>
+
   <div class="v176-sub">圣诞回忆 · 20 个礼物</div>
   <div class="v176-actions">
     <button class="v176-btn" id="btn-upload" type="button">上传照片</button>
@@ -103,7 +133,7 @@
   <div class="share-note">默认文字已写进线上仓库，打开网址就能看到。自己改的祝福可点「生成分享链接」，发给别人或换设备打开即可还原；照片仍只存在本机浏览器。</div>
 
   <div class="v176-hint">
-    SPACE 聚合 · Z 散开 · X 重播开场 · H 隐藏界面 · M 管理照片<br />也可把照片直接拖进画面
+    SPACE 聚合 · Z 散开 · X 重播开场 · P 播放/暂停音乐 · H 隐藏界面 · M 管理照片<br />也可把照片直接拖进画面
   </div>
 </div>
 
@@ -142,6 +172,7 @@
 </div>
 
 <input type="file" id="file-input" accept="image/*" style="display:none" />
+<input type="file" id="music-input" accept=".mp3,audio/mpeg,.wav,.ogg,.oga,.opus,.m4a,.aac,.flac,.webm,.mp4,.wma,.aiff,.aif,audio/*" style="display:none" />
 <div class="toast" id="toast"></div>
 
 <script>

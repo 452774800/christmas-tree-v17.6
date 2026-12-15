@@ -7,7 +7,7 @@ import sys
 BASE = os.path.dirname(os.path.abspath(__file__))
 SRC = os.path.join(BASE, 'src')
 
-ORDER = ['core.js', 'starfield.js', 'tree.js', 'gifts.js', 'photos.js', 'gesture.js', 'ui.js']
+ORDER = ['core.js', 'starfield.js', 'tree.js', 'gifts.js', 'photos.js', 'gesture.js', 'music.js', 'ui.js']
 
 
 def read(p):
