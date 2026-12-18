@@ -208,9 +208,19 @@ export GITHUB_TOKEN=ghp_xxx
 bash deploy.sh
 ```
 
+或用仓库内的 `push_api.py` 通过 GitHub REST API 推送（无需本地 git 凭据）：
+
+```bash
+# 1) 先在仓库根目录的 .env 里填好 token：GITHUB_TOKEN=你的令牌
+# 2) 再运行（脚本从 .env 读取，不依赖第三方库）
+python push_api.py
+```
+
+`.env` 位于仓库根目录且已加入 `.gitignore`，**永远不会被提交**；`push_api.py` 仅用标准库读取其中的 `GITHUB_TOKEN`，**文件不存在或为空会打印错误并立即退出，不会推送**，也绝不打印、不写日志、不硬编码 token。所需权限为 `repo`。
+
 或推到 `main` 分支 → Settings → Pages → `main` / `root`；仓库自带 `.github/workflows/pages.yml`。**需要一并上传 `index.html`、`config.json`、`assets/jingle-bells.mp3` 与整个 `vendor/mediapipe/` 目录**（音乐与手势的离线依赖）。
 
-> 安全提示：曾在本机终端出现过 GitHub PAT，建议到 GitHub Settings → Developer settings 撤销并重新生成，不要写进任何前端文件。
+> 安全提示：曾在本机终端出现过 GitHub PAT，建议到 GitHub Settings → Developer settings 撤销并重新生成，不要写进任何前端文件；新令牌只放在系统环境变量 `GITHUB_TOKEN` 中。
 
 ---
 
